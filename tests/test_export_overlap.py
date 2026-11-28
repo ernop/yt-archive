@@ -547,6 +547,339 @@ class ExportOverlapPageTests(unittest.TestCase):
         db_jump = float(np.median(db[48:72]) - np.median(db[8:32]))
         self.assertAlmostEqual(db_jump, 9.54, delta=0.5)
 
+    def test_non_english_export_requires_both_english_layers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "data"
+            vid = "esfixture01"
+            folder = data_dir / vid
+            cond = folder / "_condensed"
+            cond.mkdir(parents=True)
+            (folder / "archive.json").write_text(
+                json.dumps({"id": vid, "title": "Spanish Demo", "duration": 6.0}),
+                encoding="utf-8",
+            )
+            (cond / "transcript.json").write_text(
+                json.dumps(
+                    {
+                        "duration": 6.0,
+                        "language": "es",
+                        "engine": "test-engine",
+                        "segments": [
+                            {
+                                "index": 0,
+                                "start": 0.4,
+                                "end": 3.0,
+                                "speaker": "Speaker A",
+                                "text": "Vamos a probar esta ruta.",
+                                "words": [
+                                    {"start": 0.4, "end": 0.9, "word": "Vamos"},
+                                    {"start": 0.9, "end": 1.1, "word": "a"},
+                                    {"start": 1.1, "end": 1.7, "word": "probar"},
+                                    {"start": 1.7, "end": 2.2, "word": "esta"},
+                                    {"start": 2.2, "end": 3.0, "word": "ruta."},
+                                ],
+                            }
+                        ],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+
+            # Without --study: fails loudly and does not write a partial bundle.
+            out_missing = Path(tmp) / "out_missing"
+            proc_missing = subprocess.run(
+                [sys.executable, str(SCRIPT), vid, str(out_missing), "--data", str(data_dir)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc_missing.returncode, 0)
+            self.assertIn("Word-by-word English", proc_missing.stderr)
+            self.assertIn("Translated English", proc_missing.stderr)
+            self.assertIn("build_study_layer.py", proc_missing.stderr)
+            self.assertIn("--allow-missing-english", proc_missing.stderr)
+            self.assertFalse((out_missing / "index.html").exists())
+
+            # With --study missing word glosses: fails loudly.
+            only_en = Path(tmp) / "only_en.json"
+            only_en.write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "language": "es",
+                        "segments": [{"i": 0, "es": "Vamos a probar esta ruta.", "en": "Let's test this route.", "tokens": []}],
+                        "vocab": [],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            proc_only_en = subprocess.run(
+                [sys.executable, str(SCRIPT), vid, str(Path(tmp) / "out_only_en"), "--data", str(data_dir), "--study", str(only_en)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc_only_en.returncode, 0)
+            self.assertIn("Word-by-word English", proc_only_en.stderr)
+
+            # With --study missing natural English translation: fails loudly.
+            only_ww = Path(tmp) / "only_ww.json"
+            only_ww.write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "language": "es",
+                        "segments": [
+                            {
+                                "i": 0,
+                                "es": "Vamos a probar esta ruta.",
+                                "en": "",
+                                "tokens": [{"s": 0.4, "e": 0.9, "w": "Vamos", "g": "let's-go", "v": -1}],
+                            }
+                        ],
+                        "vocab": [],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            proc_only_ww = subprocess.run(
+                [sys.executable, str(SCRIPT), vid, str(Path(tmp) / "out_only_ww"), "--data", str(data_dir), "--study", str(only_ww)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(proc_only_ww.returncode, 0)
+            self.assertIn("Translated English", proc_only_ww.stderr)
+
+            # Explicit --allow-missing-english opt-out succeeds cleanly.
+            out_optout = Path(tmp) / "out_optout"
+            subprocess.run(
+                [sys.executable, str(SCRIPT), vid, str(out_optout), "--data", str(data_dir), "--allow-missing-english"],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertTrue((out_optout / "index.html").is_file())
+
+    def test_build_study_layer_word_mode_repair_and_export_roundtrip(self):
+        import importlib.util
+        from yt_archive.llm import LLMAnswer
+
+        spec = importlib.util.spec_from_file_location("build_study_layer", ROOT / "scripts" / "build_study_layer.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "data"
+            vid = "frfixture01"
+            folder = data_dir / vid
+            cond = folder / "_condensed"
+            cond.mkdir(parents=True)
+            (folder / "archive.json").write_text(
+                json.dumps({"id": vid, "title": "French Study Demo", "duration": 8.0}),
+                encoding="utf-8",
+            )
+            (cond / "transcript.json").write_text(
+                json.dumps(
+                    {
+                        "duration": 8.0,
+                        "language": "fr",
+                        "engine": "test-engine",
+                        "segments": [
+                            {
+                                "index": 0,
+                                "start": 0.5,
+                                "end": 3.5,
+                                "speaker": "Host A",
+                                "text": "En fait, on y va.",
+                                "words": [
+                                    {"start": 0.5, "end": 0.9, "word": "En"},
+                                    {"start": 0.9, "end": 1.4, "word": "fait,"},
+                                    {"start": 1.5, "end": 1.9, "word": "on"},
+                                    {"start": 1.9, "end": 2.3, "word": "y"},
+                                    {"start": 2.3, "end": 3.5, "word": "va."},
+                                ],
+                            },
+                            {
+                                "index": 1,
+                                "start": 3.8,
+                                "end": 6.2,
+                                "speaker": "Guest B",
+                                "text": "Carrément, allons-y.",
+                                "words": [
+                                    {"start": 3.8, "end": 5.0, "word": "Carrément,"},
+                                    {"start": 5.0, "end": 6.2, "word": "allons-y."},
+                                ],
+                            },
+                        ],
+                    },
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+
+            calls = []
+
+            def fake_ask(_cfg, _sys_prompt, user_prompt, _schema):
+                calls.append(user_prompt)
+                if len(calls) == 1:
+                    # Omit segment 1 on first pass to verify single repair pass.
+                    return LLMAnswer(
+                        data={
+                            "segments": [
+                                {"i": 0, "en": "Actually, let's head out.", "glosses": ["in", "fact", "we", "there", "go"]},
+                            ],
+                            "vocab": [
+                                {
+                                    "base": "en fait",
+                                    "diff": "b2",
+                                    "gloss": "actually",
+                                    "role": "discourse marker",
+                                    "note": "Softens a pivot or clarifies what really happened.",
+                                    "seg_indices": [0],
+                                }
+                            ],
+                        },
+                        input_tokens=100,
+                        output_tokens=50,
+                    )
+                return LLMAnswer(
+                    data={
+                        "segments": [
+                            {"i": 1, "en": "Totally, let's go.", "glosses": ["totally", "let's-go"]},
+                        ],
+                        "vocab": [
+                            {
+                                "base": "carrément",
+                                "diff": "slang",
+                                "gloss": "totally / downright",
+                                "role": "colloquial adverb",
+                                "note": "Enthusiastic spoken agreement in everyday French.",
+                                "seg_indices": [1],
+                            }
+                        ],
+                    },
+                    input_tokens=50,
+                    output_tokens=30,
+                )
+
+            summary = mod.build_study_file(
+                data_dir,
+                vid,
+                context="two friends planning a trip",
+                ask_fn=fake_ask,
+                check_llm=False,
+            )
+            self.assertEqual(len(calls), 2)
+            self.assertEqual(summary["language"], "fr")
+            self.assertEqual(summary["segments"], 2)
+            self.assertEqual(summary["vocab"], 2)
+            study_path = Path(summary["out_path"])
+            self.assertTrue(study_path.is_file())
+
+            # Export generated study.json directly with export_overlap_page.py (no opt-out).
+            out_dir = Path(tmp) / "out_fr"
+            subprocess.run(
+                [sys.executable, str(SCRIPT), vid, str(out_dir), "--data", str(data_dir), "--study", str(study_path)],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            tr = json.loads((out_dir / "transcript.json").read_text(encoding="utf-8"))
+            self.assertEqual(tr["language"], "fr")
+            self.assertEqual(tr["segments"][0]["en"], "Actually, let's head out.")
+            self.assertEqual(tr["segments"][1]["en"], "Totally, let's go.")
+            self.assertEqual(tr["segments"][1]["tk"][0][4], "totally")
+            self.assertGreaterEqual(tr["segments"][1]["tk"][0][5], 0)
+            self.assertEqual(len(tr["vocab"]), 2)
+            if shutil.which("node"):
+                subprocess.run(["node", "--check", str(out_dir / "app.js")], check=True)
+
+            # Refuses English transcripts and fails loudly if repair still leaves gaps.
+            with self.assertRaises(ValueError):
+                mod.build_study_doc(
+                    {"language": "en", "segments": [{"index": 0, "start": 0.0, "end": 1.0, "text": "Hello"}]},
+                    {"provider": "openai", "model": "test"},
+                    ask_fn=fake_ask,
+                )
+
+            def broken_ask(_cfg, _sys_prompt, _user_prompt, _schema):
+                return LLMAnswer(data={"segments": [], "vocab": []}, input_tokens=1, output_tokens=1)
+
+            with self.assertRaises(RuntimeError):
+                mod.build_study_doc(
+                    {"language": "fr", "segments": [{"index": 0, "start": 0.0, "end": 1.0, "text": "Bonjour"}]},
+                    {"provider": "openai", "model": "test"},
+                    ask_fn=broken_ask,
+                )
+
+    def test_build_study_layer_ruby_mode_and_pairs(self):
+        import importlib.util
+        from yt_archive.llm import LLMAnswer
+
+        spec = importlib.util.spec_from_file_location("build_study_layer", ROOT / "scripts" / "build_study_layer.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        self.assertEqual(mod.build_ruby_pairs("食べる", "たべる", "ja"), [["食", "た"], ["べる", ""]])
+        self.assertEqual(mod.build_ruby_pairs("出発しよう。", "しゅっぱつしよう", "ja"), [["出発", "しゅっぱつ"], ["しよう。", ""]])
+        self.assertEqual(mod.build_ruby_pairs("你好！", "nǐ hǎo", "zh"), [["你好", "nǐ hǎo"], ["！", ""]])
+
+        def fake_ja_ask(_cfg, _sys_prompt, _user_prompt, _schema):
+            return LLMAnswer(
+                data={
+                    "segments": [
+                        {
+                            "i": 0,
+                            "text": "今日出発しよう。",
+                            "en": "Let's head out today.",
+                            "tokens": [
+                                {
+                                    "w": "今日",
+                                    "reading": "きょう",
+                                    "g": "today",
+                                    "base": "今日",
+                                    "base_reading": "きょう",
+                                    "role": "noun",
+                                    "diff": "basic",
+                                    "note": "",
+                                },
+                                {
+                                    "w": "出発しよう。",
+                                    "reading": "しゅっぱつしよう",
+                                    "g": "let's depart",
+                                    "base": "出発",
+                                    "base_reading": "しゅっぱつ",
+                                    "role": "verb, volitional",
+                                    "diff": "n3",
+                                    "note": "Casual volitional invitation.",
+                                },
+                            ],
+                        }
+                    ]
+                },
+                input_tokens=80,
+                output_tokens=60,
+            )
+
+        doc = mod.build_study_doc(
+            {
+                "language": "ja",
+                "segments": [
+                    {"index": 0, "start": 0.5, "end": 3.0, "speaker": "Host", "text": "今日出発しよう。"},
+                ],
+            },
+            {"provider": "openai", "model": "test"},
+            ask_fn=fake_ja_ask,
+        )
+        self.assertEqual(doc["language"], "ja")
+        self.assertEqual(doc["segments"][0]["en"], "Let's head out today.")
+        self.assertEqual(doc["segments"][0]["tokens"][0]["ruby"], [["今日", "きょう"]])
+        self.assertEqual(doc["segments"][0]["tokens"][1]["ruby"], [["出発", "しゅっぱつ"], ["しよう。", ""]])
+        self.assertEqual(doc["segments"][0]["tokens"][1]["g"], "let's depart")
+        self.assertEqual(len(doc["vocab"]), 2)
+        self.assertEqual(doc["vocab"][1]["role"], "verb, volitional")
+
 
 if __name__ == "__main__":
     unittest.main()

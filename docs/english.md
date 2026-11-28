@@ -116,6 +116,37 @@ transcript already exists.
   `transcript.en.json`, `transcript.en.vtt`, `subtitles.en.ass`, and
   `subtitles.en.srt`.
 
+## Multi-layer study exports (`scripts/build_study_layer.py`, settled 2026-11-28)
+
+Static multi-speaker overlap pages built with `scripts/export_overlap_page.py`
+always offer **multiple English target rows** for non-English videos so a
+learner can toggle any combination per speaker:
+
+- **Word-by-word English** (`tokens[].g` + linked `vocab` entries carrying
+  English grammar `role` and connotation `note`): raw/literal meaning aligned
+  under each spoken word.
+- **Translated English** (`segments[].en`): natural, conventional English
+  preserving tone, humor, and register.
+- Optional extra source rows when relevant: pronunciation guides (`--ruby`,
+  auto-enabled for `ja`/`zh` furigana or pinyin) and neutral standard-language
+  rewrites (`--standard-rewrite`, auto-enabled for regional dialects such as
+  `--dialect ar`).
+
+Build the study layer with the configured `settings.json` LLM backend before
+exporting:
+
+```sh
+.venv/bin/python scripts/build_study_layer.py <video_id> [--context "..."]
+.venv/bin/python scripts/export_overlap_page.py <video_id> <out_dir> \
+  --study data/<video_id>/_condensed/study.json
+```
+
+`scripts/export_overlap_page.py` enforces this at export time: if a transcript's
+`language` is non-English and either **Word-by-word English** or **Translated
+English** is missing, export fails loudly rather than silently writing a
+single-layer viewer. Pass `--allow-missing-english` only for a deliberate
+raw-only export.
+
 ## Diarization unification notes (open, 2026-11-25)
 
 Today this repo carries two diarization backends: `yt_archive/multitalker.py`

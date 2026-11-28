@@ -1064,7 +1064,7 @@ html.no-furigana .v-ja { line-height: 1.35; }
   font: 800 .72rem/1.3 var(--mono); text-transform: uppercase; border: 1px solid #475569;
   color: #fff; background: #181e29; white-space: nowrap;
 }
-.vd-mtg, .vd-ar { border-color: #ffd240; color: #ffd240; background: #241c06; }
+.vd-mtg, .vd-domain, .vd-ar { border-color: #ffd240; color: #ffd240; background: #241c06; }
 .vd-slang, .vd-econ { border-color: #ff85a2; color: #ff85a2; background: #261018; }
 .vd-n1, .vd-c1 { border-color: #d2a8ff; color: #d2a8ff; background: #1e132b; }
 .vd-n2, .vd-b2 { border-color: #7cc4ff; color: #7cc4ff; background: #102033; }
@@ -1335,11 +1335,11 @@ APP_JS = r"""(() => {
   let inspectedVocabId = null;
 
   const DIFF_LABELS = {
-    mtg: 'Game term', slang: 'Slang', n1: 'Advanced (N1)', n2: 'Upper-Int (N2)', n3: 'Intermediate (N3)', basic: 'Basic',
+    mtg: 'Game term', domain: 'Domain term', slang: 'Slang', n1: 'Advanced (N1)', n2: 'Upper-Int (N2)', n3: 'Intermediate (N3)', basic: 'Basic',
     ar: 'Argentinian', econ: 'Politics / Econ', c1: 'Advanced (C1)', b2: 'Upper-Int (B2)', b1: 'Intermediate (B1)',
   };
   const DIFF_ORDER = {
-    mtg: 5, ar: 5, slang: 4, econ: 4, n1: 3, c1: 3, n2: 2, b2: 2, n3: 1, b1: 1, basic: 0,
+    mtg: 5, domain: 5, ar: 5, slang: 4, econ: 4, n1: 3, c1: 3, n2: 2, b2: 2, n3: 1, b1: 1, basic: 0,
   };
 
   // Unified subcomponent/stream registry (built-in speech/study + analysis + delivery + custom --tracks)
@@ -1546,7 +1546,10 @@ APP_JS = r"""(() => {
         });
       }
     } else {
-      const langNames = {es: 'Spanish', ja: 'Japanese', zh: 'Mandarin', fr: 'French', de: 'German', ko: 'Korean'};
+      const langNames = {
+        es: 'Spanish', ja: 'Japanese', zh: 'Mandarin', fr: 'French', de: 'German',
+        ko: 'Korean', pt: 'Portuguese', it: 'Italian', ru: 'Russian', vi: 'Vietnamese', ar: 'Arabic',
+      };
       const langName = doc && langNames[doc.language] ? langNames[doc.language] : '';
       list.push({
         id: 'text',
@@ -1555,6 +1558,19 @@ APP_JS = r"""(() => {
         tip: 'Spoken transcript synced to audio',
         group: 'speech', baseRem: 2.9,
       });
+      if (doc && doc.segments.some(s => s.std)) {
+        const stdLbl = langName ? ('Standard ' + langName) : 'Standard wording';
+        list.push({
+          id: 'es-std', label: stdLbl, short: stdLbl,
+          tip: 'Neutral standard wording without regional slang', group: 'study', baseRem: 2.1,
+        });
+      }
+      if (doc && doc.segments.some(s => s.tokens.length && s.tokens.some(t => t.gloss))) {
+        list.push({
+          id: 'literal', label: 'Word-by-word English', short: 'Word-by-word',
+          tip: 'Literal word meanings with grammar and connotation cues', group: 'study', baseRem: 2.5,
+        });
+      }
       if (doc && doc.segments.some(s => s.en)) {
         list.push({
           id: 'en', label: 'Translated English', short: 'English',
@@ -1716,6 +1732,7 @@ APP_JS = r"""(() => {
       if (STREAM_MAP.has('en')) out.push({kind: 'en', bg: []});
     } else {
       out.push({kind: 'text', bg: [...pBg]});
+      if (hasStudy && STREAM_MAP.has('en')) out.push({kind: 'en', bg: []});
     }
     for (const trk of CUSTOM_TRACKS) {
       if (trk.defaultOn) out.push({kind: 'track:' + trk.id, bg: []});
@@ -3243,8 +3260,10 @@ APP_JS = r"""(() => {
     if (r.includes('conjecture')) return 'guess';
     if (r.includes('question')) return 'question';
     if (r.includes('passive')) return 'passive';
+    if (r.includes('subjunctive')) return 'subjunctive';
     if (r.includes('potential')) return 'can / able';
     if (v.diff === 'mtg') return 'game term';
+    if (v.diff === 'domain') return 'domain';
     if (v.diff === 'econ') return 'econ / pol';
     return '';
   }
@@ -3833,7 +3852,7 @@ APP_JS = r"""(() => {
               const inner = toneCls ? '<span class="lane-txt-top">' + html(seg.std) + '</span>' : html(seg.std);
               blocks.push(
                 '<div class="lane-block lb-std' + toneCls + (hasOv ? ' has-ov' : '') + '" data-index="' + seg.index + '"'
-                + ' style="' + posStyle + '" title="' + html(spk + ' (neutral ES): ' + seg.std + (tone ? tone.tip : '')) + '">'
+                + ' style="' + posStyle + '" title="' + html(spkDisplay(spk) + ' (standard): ' + seg.std + (tone ? tone.tip : '')) + '">'
                 + toneBgHtml + customBgHtml + inner + '</div>'
               );
             }
@@ -3842,7 +3861,7 @@ APP_JS = r"""(() => {
               const inner = toneCls ? '<span class="lane-txt-top">' + html(seg.en) + '</span>' : html(seg.en);
               blocks.push(
                 '<div class="lane-block lb-en' + toneCls + (hasOv ? ' has-ov' : '') + '" data-index="' + seg.index + '"'
-                + ' style="' + posStyle + '" title="' + html(spk + ': ' + seg.en + (tone ? tone.tip : '')) + '">'
+                + ' style="' + posStyle + '" title="' + html(spkDisplay(spk) + ': ' + seg.en + (tone ? tone.tip : '')) + '">'
                 + toneBgHtml + customBgHtml + inner + '</div>'
               );
             }
@@ -5021,14 +5040,14 @@ APP_JS = r"""(() => {
   }
   function vocabMatchesDiff(diff, filter) {
     if (filter === 'all') return true;
-    if (filter === 'mtg') return diff === 'mtg';
+    if (filter === 'mtg') return diff === 'mtg' || diff === 'domain';
     if (filter === 'slang') return diff === 'slang';
     if (filter === 'ar') return diff === 'ar';
     if (filter === 'econ') return diff === 'econ';
-    if (filter === 'c1+') return diff === 'c1' || diff === 'econ' || diff === 'ar' || diff === 'slang' || diff === 'mtg';
-    if (filter === 'b2+') return diff === 'b2' || diff === 'c1' || diff === 'econ' || diff === 'ar' || diff === 'slang' || diff === 'mtg';
-    if (filter === 'n1+') return diff === 'n1' || diff === 'slang' || diff === 'mtg';
-    if (filter === 'n2+') return diff === 'n2' || diff === 'n1' || diff === 'slang' || diff === 'mtg';
+    if (filter === 'c1+') return diff === 'c1' || diff === 'econ' || diff === 'ar' || diff === 'slang' || diff === 'mtg' || diff === 'domain';
+    if (filter === 'b2+') return diff === 'b2' || diff === 'c1' || diff === 'econ' || diff === 'ar' || diff === 'slang' || diff === 'mtg' || diff === 'domain';
+    if (filter === 'n1+') return diff === 'n1' || diff === 'slang' || diff === 'mtg' || diff === 'domain';
+    if (filter === 'n2+') return diff === 'n2' || diff === 'n1' || diff === 'slang' || diff === 'mtg' || diff === 'domain';
     return diff !== 'basic';
   }
   function paintVocab() {
@@ -5815,7 +5834,10 @@ APP_JS = r"""(() => {
       const stdBtn = document.getElementById('toggle-std');
       const gBtn = document.getElementById('toggle-gloss');
       const eBtn = document.getElementById('toggle-english');
-      if (stdBtn) stdBtn.hidden = !STREAM_MAP.has('es-std');
+      if (stdBtn) {
+        stdBtn.hidden = !STREAM_MAP.has('es-std');
+        if (STREAM_MAP.has('es-std')) stdBtn.textContent = STREAM_MAP.get('es-std').short;
+      }
       if (gBtn) gBtn.hidden = !STREAM_MAP.has('literal');
       if (eBtn) eBtn.hidden = !STREAM_MAP.has('en');
       syncStudyToolbarButtons();
@@ -5830,11 +5852,11 @@ APP_JS = r"""(() => {
             + '<option value="all">All words (including basic)</option>';
           const saved = localStorage.getItem('ovpub.vocabDiff.' + doc.language);
           vocabDiff = saved && [...vDiffSel.options].some(o => o.value === saved) ? saved : 'b2+';
-        } else if (doc.language === 'es') {
+        } else if (!isCjk && doc.language && doc.language !== 'en') {
           vDiffSel.innerHTML =
-            '<option value="b2+">Slang · Game terms · Intermediate+ (hide basic)</option>'
-            + '<option value="c1+">Slang · Game terms · Advanced only</option>'
-            + '<option value="slang">Spanish idioms &amp; slang</option>'
+            '<option value="b2+">Slang · Domain terms · Intermediate+ (hide basic)</option>'
+            + '<option value="c1+">Slang · Domain terms · Advanced only</option>'
+            + '<option value="slang">Idioms &amp; slang</option>'
             + '<option value="mtg">Game / domain terms</option>'
             + '<option value="all">All words (including basic)</option>';
           const saved = localStorage.getItem('ovpub.vocabDiff.' + doc.language);
@@ -6346,8 +6368,9 @@ APP_JS = r"""(() => {
     const vDiffEl = document.getElementById('vocab-diff');
     if (vDiffEl) {
       vDiffEl.addEventListener('change', () => {
-        vocabDiff = vDiffEl.value || (doc && doc.language === 'es' ? 'b2+' : 'n3+');
-        localStorage.setItem(doc && doc.language === 'es' ? 'ovpub.vocabDiff.es' : 'ovpub.vocabDiff', vocabDiff);
+        const useCefr = Boolean(doc && !isCjk && doc.language && doc.language !== 'en');
+        vocabDiff = vDiffEl.value || (useCefr ? 'b2+' : 'n3+');
+        localStorage.setItem(useCefr ? ('ovpub.vocabDiff.' + doc.language) : 'ovpub.vocabDiff', vocabDiff);
         paintVocab();
       });
     }
@@ -6813,7 +6836,7 @@ def _merge_tracks_into_compact(compact: dict, tracks_doc: dict) -> int:
 
 def _merge_study_into_compact(compact: dict, study: dict) -> None:
     """Attach language-study streams (tokens, word glosses, neutral rewrite, English, vocab, overlaps)."""
-    compact["language"] = str(study.get("language") or "ja")
+    compact["language"] = str(study.get("language") or compact.get("language") or "ja")
     if study.get("dialect"):
         compact["dialect"] = str(study["dialect"])
     spk_idx = {s: i for i, s in enumerate(compact["speakers"])}
@@ -6936,6 +6959,50 @@ def _load_speaker_names(spec: str) -> dict[str, str]:
     return {str(k): str(v).strip() for k, v in parsed.items() if str(v).strip()}
 
 
+def _is_non_english_language(lang: str) -> bool:
+    code = (lang or "").strip().lower()
+    if not code:
+        return False
+    return code.split("-")[0] != "en"
+
+
+def _validate_non_english_layers(
+    compact: dict,
+    video_id: str,
+    *,
+    allow_missing_english: bool = False,
+) -> None:
+    """Enforce that non-English exports always provide Word-by-word English and Translated English."""
+    if allow_missing_english:
+        return
+    lang = str(compact.get("language") or "").strip().lower()
+    if not _is_non_english_language(lang):
+        return
+    spoken = [seg for seg in (compact.get("segments") or []) if str(seg.get("t") or "").strip()]
+    if not spoken:
+        return
+    has_en = any(bool(str(seg.get("en") or "").strip()) for seg in spoken)
+    has_word_glosses = any(
+        any(len(tk) >= 5 and bool(str(tk[4] or "").strip()) for tk in (seg.get("tk") or []))
+        for seg in spoken
+    )
+    if has_en and has_word_glosses:
+        return
+    missing = []
+    if not has_word_glosses:
+        missing.append("Word-by-word English glosses (tokens[].g)")
+    if not has_en:
+        missing.append("Translated English (segments[].en)")
+    raise ValueError(
+        f"Non-English export (language={lang!r}) is missing required English target layer(s): "
+        f"{', '.join(missing)}. "
+        f"Generate them first with:\n"
+        f"  .venv/bin/python scripts/build_study_layer.py {video_id}\n"
+        f"and re-run with --study data/{video_id}/_condensed/study.json "
+        f"(or pass --allow-missing-english to export without English layers intentionally)."
+    )
+
+
 def export_page(
     data_dir: Path,
     video_id: str,
@@ -6953,6 +7020,7 @@ def export_page(
     clip_end: float | None = None,
     back_url: str = "",
     back_label: str = "home",
+    allow_missing_english: bool = False,
 ) -> dict:
     video_id = parse_video_id(video_id)
     compact = _compact_transcript(data_dir, video_id)
@@ -6973,6 +7041,7 @@ def export_page(
                 if str(v).strip():
                     merged_names[str(k)] = str(v).strip()
         vocab_count = len(compact.get("vocab") or [])
+    _validate_non_english_layers(compact, video_id, allow_missing_english=allow_missing_english)
     if speaker_names:
         for k, v in speaker_names.items():
             if str(v).strip():
@@ -7067,6 +7136,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--clip-end", type=float, default=None, help="Optional focus end timestamp in seconds")
     ap.add_argument("--back-url", default="")
     ap.add_argument("--back-label", default="home")
+    ap.add_argument(
+        "--allow-missing-english",
+        action="store_true",
+        help="Allow exporting a non-English transcript without Word-by-word English and Translated English study layers",
+    )
     args = ap.parse_args(argv)
     info = export_page(
         args.data.expanduser().resolve(),
@@ -7084,6 +7158,7 @@ def main(argv: list[str] | None = None) -> int:
         clip_end=args.clip_end,
         back_url=args.back_url,
         back_label=args.back_label,
+        allow_missing_english=args.allow_missing_english,
     )
     print(json.dumps(info, indent=2))
     return 0
