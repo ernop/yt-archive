@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   title TEXT NOT NULL DEFAULT '',
   progress REAL,
   message TEXT NOT NULL DEFAULT '',
+  priority INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   started_at TEXT NOT NULL DEFAULT '',
@@ -162,6 +163,43 @@ CREATE TABLE IF NOT EXISTS x_hidden_tweets (
   video_id TEXT PRIMARY KEY,
   noted_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS unavailable_videos (
+  video_id TEXT PRIMARY KEY,
+  title TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT '',
+  noted_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS backfill_sources (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  url TEXT NOT NULL,
+  channel_id TEXT NOT NULL DEFAULT '',
+  channel TEXT NOT NULL DEFAULT '',
+  label TEXT NOT NULL DEFAULT '',
+  priority INTEGER NOT NULL DEFAULT 10,
+  order_mode TEXT NOT NULL DEFAULT 'oldest_first',
+  auto_refresh INTEGER NOT NULL DEFAULT 1,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  last_synced_at TEXT NOT NULL DEFAULT '',
+  last_error TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS backfill_items (
+  source_id TEXT NOT NULL,
+  video_id TEXT NOT NULL,
+  title TEXT NOT NULL DEFAULT '',
+  channel TEXT NOT NULL DEFAULT '',
+  duration INTEGER,
+  sort_order INTEGER NOT NULL,
+  added_at TEXT NOT NULL,
+  PRIMARY KEY(source_id, video_id)
+);
+CREATE INDEX IF NOT EXISTS backfill_items_by_order
+  ON backfill_items(source_id, sort_order);
 """
 
 
@@ -203,6 +241,7 @@ _MIGRATIONS = {
         ("title", "TEXT NOT NULL DEFAULT ''"),
         ("progress", "REAL"),
         ("message", "TEXT NOT NULL DEFAULT ''"),
+        ("priority", "INTEGER NOT NULL DEFAULT 0"),
         ("started_at", "TEXT NOT NULL DEFAULT ''"),
         ("finished_at", "TEXT NOT NULL DEFAULT ''"),
     ),
@@ -221,6 +260,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
         for name, decl in columns:
             if name not in have:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS jobs_by_status_priority ON jobs(status, priority, created_at)"
+    )
     conn.commit()
 
 

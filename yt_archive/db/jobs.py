@@ -13,6 +13,8 @@ from .core import _now, connect
 
 
 WAITING_SHOWN = 8
+PRIORITY_NORMAL = 0
+PRIORITY_BACKFILL = 10
 
 
 def _job_public(row: sqlite3.Row, *, with_log: bool = True) -> dict:
@@ -21,7 +23,7 @@ def _job_public(row: sqlite3.Row, *, with_log: bool = True) -> dict:
     shots = row["shots"]
     audio = row["audio"]
     status = row["status"]
-    if status in ("done", "queued", "error", "dismissed"):
+    if status in ("done", "queued", "error", "dismissed", "gone"):
         phase = status
     elif download == "running":
         phase = "download"
@@ -32,6 +34,11 @@ def _job_public(row: sqlite3.Row, *, with_log: bool = True) -> dict:
     else:
         phase = status
     title = (row["video_title"] if "video_title" in keys else "") or row["title"] or ""
+    priority = (
+        int(row["priority"])
+        if "priority" in keys and row["priority"] is not None
+        else PRIORITY_NORMAL
+    )
     job = {
         "job_id": row["id"],
         "url": row["url"],
@@ -46,6 +53,7 @@ def _job_public(row: sqlite3.Row, *, with_log: bool = True) -> dict:
         "audio": audio,
         "force_video": bool(row["force_video"]),
         "force_shots": bool(row["force_shots"]),
+        "priority": priority,
         "progress": row["progress"],
         "message": row["message"] or "",
         "error": row["error"] or "",
@@ -53,7 +61,7 @@ def _job_public(row: sqlite3.Row, *, with_log: bool = True) -> dict:
         "updated_at": row["updated_at"],
         "started_at": row["started_at"] or "",
         "finished_at": row["finished_at"] or (
-            row["updated_at"] if status in ("done", "error") else ""
+            row["updated_at"] if status in ("done", "error", "gone") else ""
         ),
     }
     if status == "done" and not job["message"]:
@@ -83,6 +91,7 @@ def insert_job(
     force_video: bool = False,
     force_shots: bool = False,
     title: str = "",
+    priority: int = PRIORITY_NORMAL,
 ) -> dict:
     job_id = uuid.uuid4().hex[:12]
     now = _now()
@@ -103,15 +112,29 @@ def insert_job(
             """
             INSERT INTO jobs (
               id, url, video_id, status, download, shots,
-              force_video, force_shots, error, log, title, created_at, updated_at
-            ) VALUES (?, ?, ?, 'queued', 'pending', 'pending', ?, ?, '', '[]', ?, ?, ?)
+              force_video, force_shots, error, log, title, priority, created_at, updated_at
+            ) VALUES (?, ?, ?, 'queued', 'pending', 'pending', ?, ?, '', '[]', ?, ?, ?, ?)
             """,
-            (job_id, url, video_id, int(force_video), int(force_shots), title, now, now),
+            (job_id, url, video_id, int(force_video), int(force_shots), title, int(priority), now, now),
         )
         conn.commit()
     finally:
         conn.close()
     return get_job(data_dir, job_id)
+
+
+def promote_queued_job(data_dir: Path, job_id: str, priority: int = PRIORITY_NORMAL) -> bool:
+    """Raise a queued job's priority (lower number runs first) when requested interactively."""
+    conn = connect(data_dir)
+    try:
+        changed = conn.execute(
+            "UPDATE jobs SET priority=?, updated_at=? WHERE id=? AND status='queued' AND priority > ?",
+            (int(priority), _now(), job_id, int(priority)),
+        ).rowcount
+        conn.commit()
+        return bool(changed)
+    finally:
+        conn.close()
 
 
 def get_job(data_dir: Path, job_id: str) -> dict | None:
@@ -210,8 +233,16 @@ def set_job_progress(data_dir: Path, job_id: str, progress: float | None, messag
         conn.close()
 
 
-def finish_job(data_dir: Path, job_id: str, *, error: str = "", message: str = "") -> None:
+def finish_job(
+    data_dir: Path,
+    job_id: str,
+    *,
+    error: str = "",
+    message: str = "",
+    status: str | None = None,
+) -> None:
     now = _now()
+    final_status = status or ("error" if error else "done")
     conn = connect(data_dir)
     try:
         conn.execute(
@@ -220,7 +251,7 @@ def finish_job(data_dir: Path, job_id: str, *, error: str = "", message: str = "
               finished_at=?, updated_at=?
             WHERE id=?
             """,
-            ("error" if error else "done", error, message, now, now, job_id),
+            (final_status, error, message, now, now, job_id),
         )
         conn.commit()
     finally:
@@ -287,7 +318,7 @@ def dismiss_all_failed_jobs(data_dir: Path) -> int:
             UPDATE jobs SET status='dismissed', updated_at=?
             WHERE status='error' AND NOT EXISTS (
               SELECT 1 FROM jobs k WHERE k.video_id=jobs.video_id AND k.created_at > jobs.created_at
-                AND k.status IN ('queued', 'running', 'done', 'error', 'dismissed'))
+                AND k.status IN ('queued', 'running', 'done', 'error', 'dismissed', 'gone'))
             """,
             (_now(),),
         ).rowcount
@@ -322,7 +353,7 @@ def claim_next_job(data_dir: Path) -> dict | None:
     try:
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
-            "SELECT id FROM jobs WHERE status='queued' ORDER BY created_at ASC LIMIT 1"
+            "SELECT id FROM jobs WHERE status='queued' ORDER BY priority ASC, created_at ASC LIMIT 1"
         ).fetchone()
         if not row:
             conn.commit()
@@ -362,7 +393,7 @@ def find_open_job(data_dir: Path, video_id: str) -> dict | None:
 
 
 def list_jobs(data_dir: Path) -> list[dict]:
-    """Every open (running or waiting) job, running first, then in queue order."""
+    """Every open (running or waiting) job, running first, then in priority + queue order."""
     conn = connect(data_dir)
     try:
         rows = conn.execute(
@@ -370,7 +401,7 @@ def list_jobs(data_dir: Path) -> list[dict]:
             SELECT j.*, v.title AS video_title, v.has_video AS video_archived, v.needs AS video_needs FROM jobs j
             LEFT JOIN videos v ON v.video_id=j.video_id
             WHERE j.status IN ('queued', 'running')
-            ORDER BY j.status='queued', j.created_at ASC
+            ORDER BY j.status='queued', j.priority ASC, j.created_at ASC
             """
         ).fetchall()
         return [_job_public(row, with_log=False) for row in rows]
@@ -391,8 +422,8 @@ def open_video_ids(data_dir: Path) -> set[str]:
 def queue_overview(data_dir: Path, waiting_limit: int = WAITING_SHOWN) -> dict:
     """The home page's download queue: what runs, what waits, and what failed.
 
-    Finished jobs are left out; the archive list shows their result. A failure stays
-    until dismissed or until a later job for the same video exists.
+    Finished and permanently-gone jobs are left out; the archive list shows finished ones.
+    A failure stays until dismissed or until a later job for the same video exists.
     """
     conn = connect(data_dir)
     try:
@@ -404,13 +435,13 @@ def queue_overview(data_dir: Path, waiting_limit: int = WAITING_SHOWN) -> dict:
             "SELECT COUNT(*) FROM jobs WHERE status='queued'"
         ).fetchone()[0]
         waiting = conn.execute(
-            f"{select} WHERE j.status='queued' ORDER BY j.created_at ASC LIMIT ?",
+            f"{select} WHERE j.status='queued' ORDER BY j.priority ASC, j.created_at ASC LIMIT ?",
             (max(0, waiting_limit),),
         ).fetchall()
         failed = conn.execute(
             f"""{select} WHERE j.status='error' AND NOT EXISTS (
                   SELECT 1 FROM jobs k WHERE k.video_id=j.video_id AND k.created_at > j.created_at
-                    AND k.status IN ('queued', 'running', 'done', 'error', 'dismissed'))
+                    AND k.status IN ('queued', 'running', 'done', 'error', 'dismissed', 'gone'))
                 ORDER BY j.updated_at DESC"""
         ).fetchall()
     finally:
@@ -430,6 +461,45 @@ def has_queued_jobs(data_dir: Path) -> bool:
             "SELECT COUNT(*) FROM jobs WHERE status='queued'"
         ).fetchone()[0]
         return n > 0
+    finally:
+        conn.close()
+
+
+def has_open_jobs(data_dir: Path) -> bool:
+    conn = connect(data_dir)
+    try:
+        n = conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE status IN ('queued', 'running')"
+        ).fetchone()[0]
+        return n > 0
+    finally:
+        conn.close()
+
+
+def queue_idle_info(data_dir: Path) -> dict:
+    """Open job count and the most recent completion/update timestamp for idle pacing."""
+    conn = connect(data_dir)
+    try:
+        open_count = conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE status IN ('queued', 'running')"
+        ).fetchone()[0]
+        last_activity = conn.execute(
+            "SELECT MAX(CASE WHEN finished_at != '' THEN finished_at ELSE updated_at END) FROM jobs"
+        ).fetchone()[0] or ""
+        return {"open_count": int(open_count), "last_activity_at": last_activity}
+    finally:
+        conn.close()
+
+
+def recent_backfill_job_times(data_dir: Path, since_iso: str) -> list[str]:
+    """Creation timestamps of backfill jobs started since `since_iso`, oldest first."""
+    conn = connect(data_dir)
+    try:
+        rows = conn.execute(
+            "SELECT created_at FROM jobs WHERE priority >= ? AND created_at >= ? ORDER BY created_at ASC",
+            (PRIORITY_BACKFILL, since_iso),
+        ).fetchall()
+        return [row[0] for row in rows]
     finally:
         conn.close()
 

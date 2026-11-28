@@ -196,3 +196,42 @@ def _health_html(summary: dict) -> str:
         f'<button type="button" class="btn primary" id="update-archive">Update {len(videos)} videos</button>'
         '<span id="update-status"></span></div></div>'
     )
+
+
+def _backfill_html(status: dict) -> str:
+    """Single-line status bar for Liked videos / background backfill."""
+    sources = status.get("sources") or []
+    if not sources:
+        return '<div id="archive-backfill"></div>'
+    totals = status.get("totals") or {}
+    any_enabled = any(s.get("enabled") for s in sources)
+    source_bits = []
+    for s in sources:
+        name = _esc(s.get("channel") or s.get("label") or s.get("id"))
+        order_label = "oldest first" if s.get("order_mode") == "oldest_first" else "newest first"
+        err = f' · <span class="bf-err">{_esc(s["last_error"])}</span>' if s.get("last_error") else ""
+        paused_tag = " (paused)" if not s.get("enabled") else ""
+        source_bits.append(
+            f'<span><strong>{name}</strong>{paused_tag}: '
+            f'<b>{s["saved"]}</b>saved · <b>{s["remaining"]}</b>remaining · '
+            f'<b>{s["unavailable"]}</b>unavailable ({order_label}){err}</span>'
+        )
+    detail = _esc(status.get("detail") or "")
+    if status.get("syncing"):
+        detail = "Refreshing Liked videos…"
+    elif status.get("last_sync_error"):
+        detail = f'<span class="bf-err">{_esc(status["last_sync_error"])}</span>'
+    toggle_label = "Pause backfill" if any_enabled else "Resume backfill"
+    toggle_next = "false" if any_enabled else "true"
+    sync_disabled = " disabled" if status.get("syncing") else ""
+    rate_note = f'<b>{status.get("backfill_last_hour", 0)}/{status.get("max_per_hour", 30)}</b>/hr'
+    return (
+        '<div id="archive-backfill"><div class="backfill">'
+        '<span><strong>Liked backfill</strong></span>'
+        f'<span class="bf-sources">{"".join(source_bits)}</span>'
+        f'<span class="bf-meta">{rate_note} · {detail}</span>'
+        f'<button type="button" class="btn" id="backfill-sync"{sync_disabled}>Refresh liked</button>'
+        f'<button type="button" class="btn" id="backfill-toggle" data-enabled="{toggle_next}">{toggle_label}</button>'
+        '<span id="backfill-status"></span>'
+        "</div></div>"
+    )

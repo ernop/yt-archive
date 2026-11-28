@@ -125,7 +125,7 @@ def detail_html(
     est_with_dub = estimate_minutes(duration, include_dub=True, has_transcript=has_transcript)
     est_no_dub = estimate_minutes(duration, include_dub=False, has_transcript=has_transcript)
     sheets = framesheet_paths(data_dir, vid)
-    long_video = skips_default_shots(duration)
+    shots_on_demand = skips_default_shots(duration)
     shot_recs = (read_shots_json(data_dir, vid) or {}).get("shots", [])
     kept = [r for r in shot_recs if r.get("file") and r.get("kept") is not False]
     # Each kept shot's start is a marker on the player's scale; its id is the shot image's file,
@@ -528,11 +528,11 @@ def detail_html(
     )
     parts.append(soundtrack_html)
     if video and not sheets:
-        if long_video:
+        if shots_on_demand:
             parts.append(
                 '<div class="shots-empty">'
                 "<h2>Shots</h2>"
-                '<p class="meta">Shots are not made by default for videos over 30 minutes.</p>'
+                '<p class="meta">Shots and framesheets are made on demand.</p>'
                 '<div class="row"><button type="button" class="btn" id="make-shots">Make shots</button></div>'
                 '<div id="shots-status"></div>'
                 "</div>"
@@ -597,7 +597,7 @@ def detail_html(
             f"<summary>Shot images ({len(figs)} shots) — click to play from that moment</summary>"
             f'<div class="shots">{"".join(figs)}</div></details>'
         )
-    if sheets or not long_video:
+    if sheets or not shots_on_demand:
         parts.append(
             """
 <div class="backup">

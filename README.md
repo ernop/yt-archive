@@ -1,6 +1,6 @@
 # yt-archive
 
-yt-archive downloads YouTube videos, and videos posted on X, to your own computer. With each video it saves an MP3 of the sound track, a picture of every shot for videos up to 30 minutes, and, when asked, a transcript of the speech. You use it from a web page that the same computer serves.
+yt-archive downloads YouTube videos, and videos posted on X, to your own computer. With each video it saves an MP3 of the sound track, and, when asked, a picture of every shot and a transcript of the speech. You use it from a web page that the same computer serves.
 
 ## Adding videos
 
@@ -27,7 +27,7 @@ The picker lists the videos of a YouTube creator, a playlist or an X profile. No
 ## What each video gets
 
 - **The video file** at the highest resolution offered, with its thumbnail, title, channel, description and upload date.
-- **Shot pictures.** yt-archive checks the video twice a second and keeps a frame whenever it looks different from the last frame kept. Videos over 30 minutes skip shots by default; **Make shots** on the video page makes them on request.
+- **Shot pictures.** On request (**Make shots** on the video page), yt-archive checks the video twice a second and keeps a frame whenever it looks different from the last frame kept.
 - **A framesheet**: all of a video's shot pictures laid out together in one image. Past 250 shots it is split into several images.
 - **MP3 audio** of the sound track. A video without sound gets none.
 - **Lyrics**, when a program on the computer sends them for the video. They are kept beside the MP3.
@@ -35,7 +35,8 @@ The picker lists the videos of a YouTube creator, a playlist or an X profile. No
 ## The archive page
 
 - **Download queue**, updated live. The video being worked on shows its steps (download, shots, MP3), percent done, download speed and time left. Waiting videos can be removed one at a time or all at once. Failed ones show their error, with **Retry** and **Dismiss** (or **Retry all failed** and **Dismiss all failed** when more than one has failed). Videos are worked on one at a time; the queue keeps going with the page closed and continues after the program restarts.
-- **Archive list**, one line per video: thumbnail, title, creator, length, number of shots, upload date, download date, and where the first request for it came from (paste box, bookmark button, picker, command line, or another program).
+- **Liked videos backfill.** Configured Liked videos lists refresh on a schedule and add missing videos oldest first, one at a time, only when the download queue is idle and free disk space is above the configured floor. Permanently deleted, private, or blocked videos are noted and skipped. The archive page shows progress and offers **Refresh liked** and **Pause / Resume backfill**.
+- **Archive list**, one line per video: thumbnail, title, creator, length, number of shots, upload date, download date, and where the first request for it came from (paste box, bookmark button, picker, liked backfill, command line, or another program).
 - **Search** finds videos whose title, channel, description, video ID, transcript, English translation or speaker names contain the words typed.
 - **Sort** by download date (newest or oldest first), upload date, title, or channel.
 - The heading shows how many videos there are, the disk space they take, and the free space left on the disk.
@@ -49,8 +50,8 @@ The picker lists the videos of a YouTube creator, a playlist or an X profile. No
 - **Player.** Each shot is a mark on the seek bar, and the picture of the shot playing is outlined in red. Clicking a shot picture plays from that moment; PageUp and PageDown then step from shot to shot.
 - **Keys.** S saves the frame on screen as a full-size PNG beside the MP3. T enlarges the video from 72% to 86% of the window height. R turns repeat on or off: the video starts again each time it ends. B switches between the original audio and the English dub when a dub exists. C cycles captions. ? lists every key. The player offers to resume where you stopped, and remembers speed, volume, captions and the enlarged view.
 - **MP3.** It plays on the page and downloads as a file named after the artist and title. **Open MP3 folder** opens its folder on the computer. **Create MP3 audio** makes one for a video that has none. Lyrics, when present, download beside it.
-- **The framesheet and every shot picture** are in collapsible sections on the page (multi-sheet framesheets and large shot grids start closed), or **Make shots** when shots were skipped for a video over 30 minutes.
-- **Redo.** **Rebuild shots** remakes the shot pictures and framesheet from the local file. **Download again** downloads the video again, deletes its transcript and English files, makes a new MP3, and rebuilds shots if the video has them or is 30 minutes or shorter.
+- **The framesheet and every shot picture** are in collapsible sections on the page (multi-sheet framesheets and large shot grids start closed), or **Make shots** when shots have not been made yet.
+- **Redo.** **Rebuild shots** remakes the shot pictures and framesheet from the local file. **Download again** downloads the video again, deletes its transcript and English files, makes a new MP3, and rebuilds shots if the video already has them.
 
 ## Transcripts
 

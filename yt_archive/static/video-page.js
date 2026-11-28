@@ -46,7 +46,7 @@ async function reget(kind, status) {
       ? 'Download this video from ' + site + ' again and rebuild its shots and framesheet?'
       : 'Download this video from ' + site + ' again?')
     : (kind === 'make-shots'
-      ? 'Make shot images and framesheet from the local video? Videos over 30 minutes can take several minutes.'
+      ? 'Make shot images and framesheet from the local video?'
       : 'Rebuild the shot images and framesheet from the local video?');
   if (!confirm(promptText)) return;
   const buttons = [pngBtn, videoBtn, makeShotsBtn].filter(Boolean);

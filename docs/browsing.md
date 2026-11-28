@@ -52,10 +52,9 @@ the list says how many and why, with one **Update N videos** button:
 
 | Need | Meaning | What the job does |
 |------|---------|-------------------|
-| no framesheet | video up to 30 minutes with no shots or sheet | full shot pipeline |
 | old shot detection | `shots.json` not from the settled last-kept method | full shot pipeline |
 | framesheet to split | sheet count breaks the balanced-sheet rule | re-lay the existing shot PNGs, no CLIP |
-| no list thumbnail | no `preview.jpg`, or older than sheet 1 | resize sheet 1 |
+| no list thumbnail | no `preview.jpg`, or older than sheet 1 (when sheets exist) | resize sheet 1 |
 | no MP3 audio | no `soundtrack.mp3` and the video has an audio track | dump MP3 |
 
 The button queues plain jobs; each job reads the files again and does only
@@ -104,6 +103,8 @@ each video. Later requests leave it alone.
 | Bookmarklet | the **+ ytarchive** pop-up ([bookmarklet.md](bookmarklet.md)) |
 | Pasted | the home page's paste box |
 | Picker | the YouTube or X picker |
+| Liked | the automatic Liked videos backfill |
+| Backfill | a background backfill list |
 | Matthoom | Matthoom |
 | Command line | `./yt get` |
 | Not recorded | before routes were kept (videos archived before November 10, 2026), or a request that named no route |
@@ -115,8 +116,8 @@ curl -s -X POST localhost:8765/api/get -H 'Content-Type: application/json' \
   -d '{"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "via": "played"}'
 ```
 
-Values are `played`, `bookmarklet`, `pasted`, `picker`, `matthoom`, `cli`;
-anything else is refused with 400 before anything is queued. Retry, Redo,
+Values are `played`, `bookmarklet`, `pasted`, `picker`, `liked`, `backfill`,
+`matthoom`, `cli`; anything else is refused with 400 before anything is queued. Retry, Redo,
 **Create MP3 audio** and **Update N videos** send none: they redo a video,
 they do not add one.
 
@@ -363,6 +364,54 @@ CLI (`yt_archive/budget.py`):
 - Tabs, reloads, polling, and selections never reach YouTube or X; only
   listing a link that is not kept, Refresh, Try again, and downloads do.
 
+### Liked videos backfill (settled 2026-11-28)
+
+`yt_archive/backfill.py` (`BackfillManager`) keeps the user's YouTube Liked
+videos (`list=LL`, read with Firefox cookies through the approved account-list
+path) up to date and trickles them into the download queue without crowding out
+live watches or manual requests:
+
+- **Channel-keyed sources (`backfill_sources`, `backfill_items`).** Each
+  channel's Liked videos list is stored under `liked:<channel_id>` with its own
+  priority (lower runs first). When a live `list=LL` refresh returns a different
+  `channel_id` than the source being refreshed (for instance, if Firefox was
+  temporarily switched to another channel), the expected source is not
+  overwritten: it records the mismatch and backs off for an hour, while the
+  returned channel's own source is updated if present. Additional channels can
+  also be imported via `./yt backfill import` (CSV, JSON, or text list) or by
+  running `./yt backfill sync-liked --refresh` while signed into that channel.
+- **Oldest first, stable across refreshes.** On the first sync, items are
+  numbered from oldest (`1`) to newest (`N`). Later refreshes keep existing
+  items' order, append newly liked items above the previous newest, and place
+  any newly discovered older tail below the previous oldest.
+- **Idle-only feeding and queue priority.** Interactive, played, bookmarklet,
+  picker, and CLI jobs run at priority `0`; backfill jobs run at priority `10`
+  (and an interactive request for a queued backfill video promotes it to `0`).
+  The feeder submits at most one backfill job at a time, only when the download
+  queue has zero running jobs, zero waiting jobs, and zero active live clips
+  for `idle_seconds` (default 30 s).
+- **Pacing, budget reserve, and disk floor.** Settings live under `backfill` in
+  `settings.json` (`settings.example.json`): `max_per_hour` (default 30, spaced
+  evenly at `3600 / max_per_hour` seconds and leaving at least 20 units of the
+  150/hr YouTube download budget reserved for interactive watches),
+  `min_free_gb` (default 100 GB — backfill pauses automatically below the
+  floor), and `refresh_hours` (default 24 h for `auto_refresh` sources, with a
+  1-hour backoff after a failed refresh).
+- **Permanent-unavailable handling (`unavailable_videos`).** Items marked
+  `Unavailable` or `Restricted` in a listing, or whose download fails with a
+  permanent YouTube unavailability error (deleted, removed, private, terminated
+  channel, members-only, region/copyright blocked), are recorded in
+  `unavailable_videos` and skipped on future backfill passes. Backfill jobs
+  that hit a permanent error finish with status `gone` instead of cluttering
+  the home page's Failed queue; transient, network, cookie/bot-check, and
+  challenge failures stay visible errors and are never marked permanently gone.
+  A later successful manual download clears the video from `unavailable_videos`.
+- **Home page bar and API.** When backfill sources exist, a single-line bar
+  above the archive search box shows per-channel saved/remaining/unavailable
+  counts, current pace/state, **Refresh liked**, and **Pause / Resume backfill**.
+  Routes: `GET /api/backfill`, `POST /api/backfill/toggle`, and
+  `POST /api/backfill/sync`.
+
 ### API
 
 ```bash
@@ -407,9 +456,9 @@ link (an X link for a tweet's video). The description (a tweet's text)
 follows, collapsed. If a job for the video is
 waiting or running, a banner says so; the page does not wait for the job and
 shows the files as they are. A video without an audio track says so instead
-of offering **Create MP3 audio**. A video over 30 minutes without shots notes
-that shots are skipped by default and offers **Make shots** to generate them
-on demand ([framesheets.md](framesheets.md#skipped-by-default-over-30-minutes-settled-2026-11-21)).
+of offering **Create MP3 audio**. A video without shots notes that shots and framesheets are made on demand and
+offers **Make shots** to generate them
+([framesheets.md](framesheets.md#made-on-demand-by-default-settled-2026-11-28)).
 Framesheets and shot images live inside collapsible disclosures: single small
 framesheets and short shot grids open by default, while multi-sheet framesheets
 (or framesheets over 12 MB) and grids over 120 shots start closed.
@@ -421,7 +470,7 @@ changes update defaults across **All videos** (`ytarchive.view.defaults` in
 `localStorage`) or override only **This video** (`ytarchive.view.video.<id>`),
 with **Make default**, **Use defaults**, and **Reset** controls.
 **Redo** at the bottom rebuilds the shots from the local file (when shots
-exist or the video is up to 30 minutes) or downloads the video again.
+exist) or downloads the video again.
 
 **download MP3 audio** saves the file as `<artist>_-_<title>-<id>.mp3`
 (November 9, 2026), not as the `soundtrack.mp3` it is on disk, so a pile of

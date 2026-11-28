@@ -14,7 +14,7 @@ from yt_archive.download import parse_progress
 from yt_archive.framesheet import _sheet_chunk_sizes, retile_sheets
 from yt_archive.jobs import JobQueue
 from yt_archive.paths import (
-    AUTO_SHOTS_MAX_SECONDS,
+    SHOTS_ON_DEMAND,
     archive_needs,
     card_thumb_path,
     framesheet_paths,
@@ -103,7 +103,7 @@ class ArchiveNeedsTests(unittest.TestCase):
         make_video(self.data, "oversized01", shots=300, sheets=1)
         make_video(self.data, "nopreview01", shots=10, preview=False)
         make_video(self.data, "silent00001", shots=10, mp3=False, extra={"audio_stream": False})
-        self.assertEqual(archive_needs(self.data, "noshots0001"), ["shots", "audio"])
+        self.assertEqual(archive_needs(self.data, "noshots0001"), ["audio"])
         self.assertEqual(archive_needs(self.data, "oldmethod01"), ["reshoot"])
         self.assertEqual(archive_needs(self.data, "oversized01"), ["resplit"])
         self.assertEqual(archive_needs(self.data, "nopreview01"), ["preview"])
@@ -380,45 +380,43 @@ class HttpTests(unittest.TestCase):
         self.assertIsNone(_byte_range(None, 1000))
 
 
-class LongVideoShotsDefaultTests(unittest.TestCase):
+class OnDemandShotsDefaultTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.data = Path(self.tmp.name)
         self.queue = fake_queue(self.data)
 
-    def test_threshold_is_strictly_over_30_minutes(self):
-        self.assertEqual(AUTO_SHOTS_MAX_SECONDS, 1800)
-        for value in (None, 0, 1799, 1800, 1800.0, True, False, "bad"):
-            with self.subTest(value=value):
-                self.assertFalse(skips_default_shots(value))
-        for value in (1800.1, 1801, 3600):
+    def test_shots_are_skipped_by_default_for_all_durations(self):
+        self.assertTrue(SHOTS_ON_DEMAND)
+        for value in (None, 0, 60, 1800, 1801, 3600, "bad"):
             with self.subTest(value=value):
                 self.assertTrue(skips_default_shots(value))
 
-    def test_archive_needs_skips_missing_shots_only_over_30_minutes(self):
-        make_video(self.data, "atlimit0001", shots=0, mp3=True, extra={"duration": 1800})
-        make_video(self.data, "longvid0001", shots=0, mp3=True, extra={"duration": 1801})
-        make_video(self.data, "longnomp301", shots=0, mp3=False, extra={"duration": 2400})
+    def test_archive_needs_skips_missing_shots_for_any_duration_but_keeps_existing_shot_maintenance(self):
+        make_video(self.data, "shortvid001", shots=0, mp3=True, extra={"duration": 180})
+        make_video(self.data, "longvid0001", shots=0, mp3=True, extra={"duration": 2400})
+        make_video(self.data, "shortnomp31", shots=0, mp3=False, extra={"duration": 180})
         make_video(self.data, "longsplit01", shots=300, sheets=1, mp3=True, extra={"duration": 3600})
         make_video(self.data, "longprev001", shots=10, preview=False, mp3=True, extra={"duration": 3600})
 
-        self.assertEqual(archive_needs(self.data, "atlimit0001"), ["shots"])
+        self.assertEqual(archive_needs(self.data, "shortvid001"), [])
         self.assertEqual(archive_needs(self.data, "longvid0001"), [])
-        self.assertEqual(archive_needs(self.data, "longnomp301"), ["audio"])
+        self.assertEqual(archive_needs(self.data, "shortnomp31"), ["audio"])
         self.assertEqual(archive_needs(self.data, "longsplit01"), ["resplit"])
         self.assertEqual(archive_needs(self.data, "longprev001"), ["preview"])
 
-        # Long video with MP3 and no shots is treated as up to date by submit and update-archive.
+        # Videos with MP3 and no shots are treated as up to date by submit and update-archive.
         db.rebuild(self.data)
         summary = db.archive_needs_summary(self.data)
+        self.assertNotIn("shortvid001", summary["videos"])
         self.assertNotIn("longvid0001", summary["videos"])
-        self.assertEqual(self.queue.submit("longvid0001")["status"], "complete")
-        self.assertEqual(self.queue.submit("longvid0001", force_shots=True)["status"], "queued")
+        self.assertEqual(self.queue.submit("shortvid001")["status"], "complete")
+        self.assertEqual(self.queue.submit("shortvid001", force_shots=True)["status"], "queued")
 
-    def test_fresh_download_skips_shots_over_30m_and_runs_them_at_30m(self):
+    def test_fresh_download_skips_shots_by_default_and_force_shots_builds_them(self):
         def fake_start(video_id, data_dir, **kwargs):
-            duration = 2400 if video_id.startswith("long") else 1800
+            duration = 2400 if video_id.startswith("long") else 180
             folder = make_video(data_dir, video_id, shots=0, mp3=False, extra={"duration": duration})
             return folder / f"{video_id}.mp4"
 
@@ -436,22 +434,22 @@ class LongVideoShotsDefaultTests(unittest.TestCase):
             (data_dir / video_id / "_condensed" / "soundtrack.mp3").write_bytes(b"mp3")
             return True
 
-        # >30m: skips shots, still dumps MP3.
-        job_long = self.queue.submit("longdl00001")
-        claimed_long = db.claim_next_job(self.data)
+        # Short video skips shots by default, still dumps MP3.
+        job_short = self.queue.submit("shortdl0001")
+        claimed_short = db.claim_next_job(self.data)
         with patch("yt_archive.jobs.start_download", side_effect=fake_start), \
                 patch("yt_archive.jobs.make_shots", side_effect=fake_shots) as shots_mock, \
                 patch("yt_archive.jobs.dump_soundtrack", side_effect=fake_dump):
-            self.queue._run_locked(claimed_long)
+            self.queue._run_locked(claimed_short)
         shots_mock.assert_not_called()
-        done_long = db.get_job(self.data, job_long["job_id"])
-        self.assertEqual((done_long["status"], done_long["download"], done_long["shots"], done_long["audio"]),
+        done_short = db.get_job(self.data, job_short["job_id"])
+        self.assertEqual((done_short["status"], done_short["download"], done_short["shots"], done_short["audio"]),
                          ("done", "done", "skipped", "done"))
-        self.assertEqual(done_long["message"], "downloaded · MP3 audio")
-        self.assertEqual(archive_needs(self.data, "longdl00001"), [])
+        self.assertEqual(done_short["message"], "downloaded · MP3 audio")
+        self.assertEqual(archive_needs(self.data, "shortdl0001"), [])
 
-        # Explicit force_shots on >30m video DOES make shots.
-        job_forced = self.queue.submit("longdl00001", force_shots=True)
+        # Explicit force_shots makes shots on demand.
+        job_forced = self.queue.submit("shortdl0001", force_shots=True)
         claimed_forced = db.claim_next_job(self.data)
         with patch("yt_archive.jobs.make_shots", side_effect=fake_shots) as shots_mock, \
                 patch("yt_archive.jobs.dump_soundtrack", side_effect=fake_dump):
@@ -461,27 +459,14 @@ class LongVideoShotsDefaultTests(unittest.TestCase):
         self.assertEqual((done_forced["status"], done_forced["shots"]), ("done", "done"))
         self.assertEqual(done_forced["message"], "4 shots")
 
-        # ==30m (1800s): makes shots by default.
-        job_exact = self.queue.submit("exact300001")
-        claimed_exact = db.claim_next_job(self.data)
-        with patch("yt_archive.jobs.start_download", side_effect=fake_start), \
-                patch("yt_archive.jobs.make_shots", side_effect=fake_shots) as shots_mock, \
-                patch("yt_archive.jobs.dump_soundtrack", side_effect=fake_dump):
-            self.queue._run_locked(claimed_exact)
-        shots_mock.assert_called_once()
-        done_exact = db.get_job(self.data, job_exact["job_id"])
-        self.assertEqual((done_exact["status"], done_exact["shots"]), ("done", "done"))
-
-    def test_force_video_respects_long_video_shot_state(self):
-        make_video(self.data, "longnosh001", shots=0, mp3=True, extra={"duration": 2400})
-        make_video(self.data, "longhas0001", shots=5, mp3=True, extra={"duration": 2400})
-        make_video(self.data, "shortre0001", shots=5, mp3=True, extra={"duration": 300})
+    def test_force_video_rebuilds_shots_only_when_video_already_has_them(self):
+        make_video(self.data, "noshots0001", shots=0, mp3=True, extra={"duration": 180})
+        make_video(self.data, "hasshot0001", shots=5, mp3=True, extra={"duration": 180})
 
         def fake_start(video_id, data_dir, **kwargs):
-            duration = 300 if video_id.startswith("short") else 2400
             folder = data_dir / video_id
             (folder / "archive.json").write_text(
-                json.dumps({"video_id": video_id, "title": video_id, "duration": duration}),
+                json.dumps({"video_id": video_id, "title": video_id, "duration": 180}),
                 encoding="utf-8",
             )
             return folder / f"{video_id}.mp4"
@@ -490,8 +475,8 @@ class LongVideoShotsDefaultTests(unittest.TestCase):
             (data_dir / video_id / "_condensed" / "soundtrack.mp3").write_bytes(b"mp3")
             return True
 
-        # Long video without shots: force_video alone does not make shots.
-        self.queue.submit("longnosh001", force_video=True)
+        # Video without shots: force_video alone does not make shots.
+        self.queue.submit("noshots0001", force_video=True)
         claimed = db.claim_next_job(self.data)
         with patch("yt_archive.jobs.start_download", side_effect=fake_start), \
                 patch("yt_archive.jobs.make_shots", return_value={"shots_kept": 3}) as shots_mock, \
@@ -499,8 +484,8 @@ class LongVideoShotsDefaultTests(unittest.TestCase):
             self.queue._run_locked(claimed)
         shots_mock.assert_not_called()
 
-        # Long video WITH existing shots: force_video rebuilds shots.
-        self.queue.submit("longhas0001", force_video=True)
+        # Video WITH existing shots: force_video rebuilds shots.
+        self.queue.submit("hasshot0001", force_video=True)
         claimed = db.claim_next_job(self.data)
         with patch("yt_archive.jobs.start_download", side_effect=fake_start), \
                 patch("yt_archive.jobs.make_shots", return_value={"shots_kept": 3}) as shots_mock, \
@@ -508,53 +493,44 @@ class LongVideoShotsDefaultTests(unittest.TestCase):
             self.queue._run_locked(claimed)
         shots_mock.assert_called_once()
 
-        # Short video: force_video alone rebuilds shots.
-        self.queue.submit("shortre0001", force_video=True)
-        claimed = db.claim_next_job(self.data)
-        with patch("yt_archive.jobs.start_download", side_effect=fake_start), \
-                patch("yt_archive.jobs.make_shots", return_value={"shots_kept": 3}) as shots_mock, \
-                patch("yt_archive.jobs.dump_soundtrack", side_effect=fake_dump):
-            self.queue._run_locked(claimed)
-        shots_mock.assert_called_once()
-
-    def test_cli_get_skips_shots_over_30m_while_cli_shots_always_runs(self):
+    def test_cli_get_skips_shots_by_default_unless_shots_requested(self):
         def fake_download(video_id, data_dir, **kwargs):
-            folder = make_video(data_dir, video_id, shots=0, mp3=False, extra={"duration": 2400})
+            folder = make_video(data_dir, video_id, shots=0, mp3=False, extra={"duration": 180})
             return folder / f"{video_id}.mp4"
 
         with patch("yt_archive.cli.download", side_effect=fake_download), \
                 patch("yt_archive.cli.make_shots") as shots_mock, \
                 patch("yt_archive.cli.dump_soundtrack", return_value=None):
-            cli_get(self.data, "clilong0001", 0.85, skip_shots=False)
+            cli_get(self.data, "clishort001", 0.85, skip_shots=False)
         shots_mock.assert_not_called()
 
-        with patch("yt_archive.cli.make_shots", return_value={"video_id": "clilong0001", "shots_detected": 3, "shots_kept": 3}) as shots_mock:
-            cli_shots(self.data, "clilong0001", 0.85)
+        with patch("yt_archive.cli.download", side_effect=fake_download), \
+                patch("yt_archive.cli.make_shots", return_value={"video_id": "clishort002", "shots_detected": 3, "shots_kept": 3}) as shots_mock, \
+                patch("yt_archive.cli.dump_soundtrack", return_value=None):
+            cli_get(self.data, "clishort002", 0.85, skip_shots=False, with_shots=True)
         shots_mock.assert_called_once()
 
-    def test_detail_page_offers_make_shots_for_long_video_without_shots(self):
-        make_video(self.data, "longnosh001", shots=0, mp3=True, extra={"duration": 2400})
+        with patch("yt_archive.cli.make_shots", return_value={"video_id": "clishort001", "shots_detected": 3, "shots_kept": 3}) as shots_mock:
+            cli_shots(self.data, "clishort001", 0.85)
+        shots_mock.assert_called_once()
+
+    def test_detail_page_offers_make_shots_for_any_video_without_shots(self):
+        make_video(self.data, "shortno0001", shots=0, mp3=True, extra={"duration": 180})
         make_video(self.data, "longhas0001", shots=5, mp3=True, extra={"duration": 2400})
-        make_video(self.data, "shortno0001", shots=0, mp3=True, extra={"duration": 1800})
 
-        html_long_no = detail_html(load_archive_info(self.data, "longnosh001"), self.data).decode()
-        self.assertIn("Shots are not made by default for videos over 30 minutes.", html_long_no)
-        self.assertIn('id="make-shots">Make shots</button>', html_long_no)
-        self.assertIn('id="shots-status"', html_long_no)
-        self.assertNotIn("No framesheet yet", html_long_no)
-        self.assertNotIn('id="reget-png"', html_long_no)
-        self.assertIn('id="reget-video"', html_long_no)
-        self.assertNotIn("click a shot to play from it", html_long_no)
+        html_no = detail_html(load_archive_info(self.data, "shortno0001"), self.data).decode()
+        self.assertIn("Shots and framesheets are made on demand.", html_no)
+        self.assertIn('id="make-shots">Make shots</button>', html_no)
+        self.assertIn('id="shots-status"', html_no)
+        self.assertNotIn("No framesheet yet", html_no)
+        self.assertNotIn('id="reget-png"', html_no)
+        self.assertIn('id="reget-video"', html_no)
+        self.assertNotIn("click a shot to play from it", html_no)
 
-        html_long_yes = detail_html(load_archive_info(self.data, "longhas0001"), self.data).decode()
-        self.assertNotIn('id="make-shots"', html_long_yes)
-        self.assertIn('id="reget-png">Rebuild shots</button>', html_long_yes)
-        self.assertIn('id="reget-video"', html_long_yes)
-
-        html_short_no = detail_html(load_archive_info(self.data, "shortno0001"), self.data).decode()
-        self.assertIn("No framesheet yet", html_short_no)
-        self.assertNotIn('id="make-shots"', html_short_no)
-        self.assertIn('id="reget-png">Rebuild shots</button>', html_short_no)
+        html_yes = detail_html(load_archive_info(self.data, "longhas0001"), self.data).decode()
+        self.assertNotIn('id="make-shots"', html_yes)
+        self.assertIn('id="reget-png">Rebuild shots</button>', html_yes)
+        self.assertIn('id="reget-video"', html_yes)
 
 
 if __name__ == "__main__":

@@ -191,24 +191,53 @@ document.getElementById('queue').addEventListener('click', async (e) => {
 });
 document.addEventListener('click', async (e) => {
   const button = e.target.closest('#update-archive');
-  if (!button) return;
-  button.disabled = true;
-  const out = document.getElementById('update-status');
-  out.textContent = 'queueing…';
-  try {
-    const data = await post('/api/update-archive');
-    out.textContent = data.queued ? 'queued ' + data.queued : 'already queued';
-  } catch (err) {
-    out.textContent = err.message;
-    button.disabled = false;
+  if (button) {
+    button.disabled = true;
+    const out = document.getElementById('update-status');
+    out.textContent = 'queueing…';
+    try {
+      const data = await post('/api/update-archive');
+      out.textContent = data.queued ? 'queued ' + data.queued : 'already queued';
+    } catch (err) {
+      out.textContent = err.message;
+      button.disabled = false;
+    }
+    paintQueue();
+    return;
   }
-  paintQueue();
+  const syncBtn = e.target.closest('#backfill-sync');
+  if (syncBtn) {
+    syncBtn.disabled = true;
+    const out = document.getElementById('backfill-status');
+    out.textContent = 'refreshing…';
+    try {
+      const data = await post('/api/backfill/sync');
+      out.textContent = data.status === 'syncing' ? 'already refreshing' : 'refresh started';
+    } catch (err) {
+      out.textContent = err.message;
+      syncBtn.disabled = false;
+    }
+    setTimeout(refreshArchive, 1500);
+    return;
+  }
+  const toggleBtn = e.target.closest('#backfill-toggle');
+  if (toggleBtn) {
+    toggleBtn.disabled = true;
+    const out = document.getElementById('backfill-status');
+    try {
+      await post('/api/backfill/toggle', {enabled: toggleBtn.dataset.enabled === 'true'});
+      await refreshArchive();
+    } catch (err) {
+      out.textContent = err.message;
+      toggleBtn.disabled = false;
+    }
+  }
 });
 async function refreshArchive() {
   const res = await fetch(window.location.pathname + window.location.search, {cache: 'no-store'});
   if (!res.ok) return;
   const page = new DOMParser().parseFromString(await res.text(), 'text/html');
-  for (const id of ['archive-count', 'archive-health', 'archive-list']) {
+  for (const id of ['archive-count', 'archive-health', 'archive-backfill', 'archive-list']) {
     const fresh = page.getElementById(id), old = document.getElementById(id);
     if (fresh && old) old.replaceWith(fresh);
   }

@@ -82,6 +82,7 @@ class SmokeTests(unittest.TestCase):
     def test_every_api_route_answers(self):
         routes = {
             "/api/list": 200, "/api/list?q=smoke": 200, "/api/jobs": 200, "/api/jobs?waiting=bad": 200,
+            "/api/backfill": 200,
             f"/api/job/{self.job['job_id']}": 200, "/api/job/nope": 404,
             f"/api/work/{self.work['job_id']}": 200, "/api/work/nope": 404,
             f"/api/transcript/{VIDEO}": 200, f"/api/transcript/{TWEET}": 404, "/api/transcript/bad": 404,
@@ -106,7 +107,8 @@ class SmokeTests(unittest.TestCase):
         self.assertEqual(self.request(f"/media/{VIDEO}/../../etc/passwd")[0], 404)
 
     def test_every_post_route_refuses_an_empty_request_without_a_server_error(self):
-        for path in ("/api/creators", "/api/creators/nope/get", "/api/update-archive", "/api/jobs/clear-waiting",
+        for path in ("/api/creators", "/api/creators/nope/get", "/api/update-archive",
+                     "/api/backfill/toggle", "/api/jobs/clear-waiting",
                      "/api/jobs/abc123/remove", "/api/jobs/abc123/dismiss", "/api/transcribe",
                      "/api/transcript/speaker", "/api/transcript/rename-speaker", "/api/english",
                      "/api/english/speaker", "/api/english/rename-speaker", "/api/english/mkv",

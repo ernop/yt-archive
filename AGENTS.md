@@ -37,8 +37,8 @@ Considered on 2026-11-10 and not being built now:
 | [README.md](README.md) | Public GitHub intro: what yt-archive does, feature by feature ([its rules](#readme-settled-2026-11-15)) |
 | [docs/setup.md](docs/setup.md) | New-machine install, `.venv`, the media player copy, live service |
 | [docs/download.md](docs/download.md) | yt-dlp flags, cookies, JS runtime, live streams (`is_live` off-lane clip with `/api/played-stop` + cap, `is_upcoming` refused), its weekly self-update; X tweets (`x-<tweet id>`, no account unless X hides the tweet, own budgets) — settled, do not reinvent |
-| [docs/framesheets.md](docs/framesheets.md) | Shot pipeline, thresholds, skipped by default over 30m, rejected approaches |
-| [docs/browsing.md](docs/browsing.md) | Download queue panel, archive status and update, single-line list rows, order and sort, creator pages, the picker for YouTube creators and playlists (and which lists use your account) and X profiles (with your X login, via gallery-dl), the hourly YouTube and X request budgets, text contrast, the video page and player |
+| [docs/framesheets.md](docs/framesheets.md) | Shot pipeline, thresholds, made on demand by default, rejected approaches |
+| [docs/browsing.md](docs/browsing.md) | Download queue panel, archive status and update, Liked videos backfill, single-line list rows, order and sort, creator pages, the picker for YouTube creators and playlists (and which lists use your account) and X profiles (with your X login, via gallery-dl), the hourly YouTube and X request budgets, text contrast, the video page and player |
 | [docs/bookmarklet.md](docs/bookmarklet.md) | The **+ ytarchive** bookmarklet: queue the YouTube page or tweet you're on, its key, why a pop-up |
 | [docs/transcription.md](docs/transcription.md) | Explicit local Whisper jobs, the GPU gate they hold, timed transcript UI, captions, speakers |
 | [docs/english.md](docs/english.md) | On-demand English translation, dual-language captions, multi-speaker Kokoro dubbing, bilingual MKV export |
@@ -77,11 +77,14 @@ Watch later, Liked videos, and private playlists, and X profiles are always
 listed with the user's X login.
 The **+ ytarchive** bookmarklet on that page queues the YouTube page you are
 on in one click ([docs/bookmarklet.md](docs/bookmarklet.md)).
-Jobs run one at a time: download, then shots (for videos up to 30 minutes), then
-MP3 audio, shown live in the page's **download queue** panel. The same page
-lists and searches the archive, and offers **Update N videos** when older
-videos lack current work (see [docs/browsing.md](docs/browsing.md)); each item
-has a player, framesheet, MP3 audio, and optional user-triggered transcript.
+Jobs run one at a time: download, then MP3 audio (with shots made on demand),
+shown live in the page's **download queue** panel. A background backfill feeder
+keeps configured Liked videos lists refreshed and queues them oldest-first when
+the download queue is idle, with a disk-space floor and permanent-unavailable
+handling. The same page lists and searches the archive, and offers **Update N
+videos** when older videos lack current work (see
+[docs/browsing.md](docs/browsing.md)); each item has a player, MP3 audio,
+on-demand framesheet, and optional user-triggered transcript.
 
 ```sh
 systemctl --user status yt-archive.service
@@ -106,14 +109,18 @@ second launcher. Use it for one-off get/shots/audio/reindex, or to run the
 server when the unit is not in play.
 
 ```sh
-./yt get <url-or-id>           # download + shots + MP3 audio
-./yt get <url-or-id> --skip-shots
+./yt get <url-or-id>           # download + MP3 audio (shots on demand)
+./yt get <url-or-id> --shots   # also build shots and framesheet
 ./yt shots <id>
 ./yt shots <id> --detail       # also split on small changes (docs/framesheets.md)
 ./yt audio <id>                # create MP3 audio (video already on disk)
 ./yt transcribe <id>           # explicit local Whisper run
 ./yt transcribe <id> --speakers # multi-speaker + overlap recovery (Nemotron-3 + Parakeet Ultra)
 ./yt english <id>              # translate + captions + Kokoro dub (--no-dub, --language, --mkv)
+./yt backfill status           # show Liked videos backfill progress and pacing
+./yt backfill sync-liked [--refresh] # seed/refresh Liked videos (list=LL) into backfill
+./yt backfill import <file> --source-id <id> --label <label> # import CSV/JSON/text list
+./yt backfill pause | resume | unavailable
 ./yt list
 ./yt reindex                   # rebuild sqlite catalog from data/
 ./yt serve [--host 127.0.0.1] [--port 8765]
@@ -152,17 +159,19 @@ web/                   the service: server.py (routes, JSON API, media), home.py
                        html.py (page frame, list rows, formatters)
 static/                stylesheets and page scripts (app.css, home.js, video-page.js, …),
                        the media player copy; a page's values reach its scripts as #page-data JSON
-jobs.py                download queue: download, shots, MP3 audio, lyrics
+jobs.py                download queue: download, on-demand shots, MP3 audio, lyrics, priority + gone handling
+backfill.py            auto-refreshing Liked videos backfill and idle-only queue feeder
 work.py                derived work queue (transcribe + english); transcribe.py runs Whisper and multitalker.py (gpu_gate.py: the GPU gate)
 multitalker.py         multi-speaker diarization + overlap-preserving ASR (Nemotron-3 + Parakeet Ultra ONNX)
 english.py             English translation, captions, Kokoro v1.0 dubbing, and MKV export; llm.py plain-HTTPS LLM client
-download.py            yt-dlp, and its weekly self-update
+download.py            yt-dlp, permanent-unavailable classification, and its weekly self-update
 framesheet.py          shots and framesheets; audio.py the MP3; lyrics.py
 creators.py            YouTube listings for the picker; x_profiles.py X profiles
 db/                    SQLite catalog, used as one module (db.list_videos): core.py (schema,
-                       connections), videos.py, transcripts.py, adds.py, jobs.py, work.py, listings.py
+                       connections), videos.py, transcripts.py, adds.py, jobs.py, work.py,
+                       listings.py, backfill.py
 paths.py               layout, ids, file names
-settings.py            gitignored settings.json loader (settings.example.json; live_clip_max_seconds, english)
+settings.py            gitignored settings.json loader (settings.example.json; live_clip_max_seconds, backfill, english)
 budget.py              hourly request budgets; locks.py per-video locks
 ```
 

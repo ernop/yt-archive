@@ -62,6 +62,45 @@ _NETWORK_FAILURE_RE = re.compile(
     r"No route to host",
     re.IGNORECASE,
 )
+# Errors that mean temporary transport, auth/cookie, bot-check, or extractor breakage —
+# NEVER classify these as permanently gone videos.
+_NOT_PERMANENT_GONE_RE = re.compile(
+    r"sign in to confirm you['’]re not a bot|"
+    r"sign in to confirm your age|"
+    r"cookies|"
+    r"http error (?:403|429|5\d\d)|"
+    r"unable to download api page|"
+    r"timed out|"
+    r"n challenge|signature solving failed|"
+    r"requested format is not available|no video formats found|"
+    r"stream has not started|this live event will begin|premieres in|live stream offline|"
+    r"failed to resolve|temporary failure in name resolution|name or service not known|"
+    r"network is unreachable|no route to host",
+    re.IGNORECASE,
+)
+_PERMANENT_GONE_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"account associated with this video has been terminated|uploader has closed their youtube account", re.IGNORECASE), "channel terminated"),
+    (re.compile(r"removed for violating youtube|removed by the uploader|this video has been removed", re.IGNORECASE), "removed"),
+    (re.compile(r"private video|this video is private", re.IGNORECASE), "private video"),
+    (re.compile(r"members-only|join this channel to get access", re.IGNORECASE), "members-only"),
+    (re.compile(r"music premium members|requires payment to watch", re.IGNORECASE), "paid or Music Premium only"),
+    (re.compile(r"not made this video available in your country|blocked it in your country", re.IGNORECASE), "region-blocked"),
+    (re.compile(r"blocked it on copyright grounds|copyright claim", re.IGNORECASE), "copyright blocked"),
+    (re.compile(r"live stream recording is not available", re.IGNORECASE), "live recording unavailable"),
+    (re.compile(r"video unavailable|this video is unavailable|this video is no longer available", re.IGNORECASE), "video unavailable"),
+)
+
+
+def permanent_unavailable_reason(error_text: str) -> str:
+    """Short plain-English reason when a download error means a video is permanently gone or
+    inaccessible, or '' for transient, network, auth/cookie, challenge, or unknown errors."""
+    text = str(error_text or "").strip()
+    if not text or _NOT_PERMANENT_GONE_RE.search(text):
+        return ""
+    for pattern, reason in _PERMANENT_GONE_RULES:
+        if pattern.search(text):
+            return reason
+    return ""
 
 NETWORK_RECOVERY_WAIT_SECONDS = 120.0
 NETWORK_RECOVERY_POLL_SECONDS = 5.0

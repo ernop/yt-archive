@@ -6,7 +6,7 @@ from pathlib import Path
 from ..db import normalize_video_sort
 from ..paths import NEEDS
 
-from .html import SORT_OPTIONS, _esc, _health_html, _page, _size, _video_list_html
+from .html import SORT_OPTIONS, _backfill_html, _esc, _health_html, _page, _size, _video_list_html
 
 
 def home_html(
@@ -16,6 +16,7 @@ def home_html(
     sort: str = "recent",
     bookmarklet: str = "",
     health: dict | None = None,
+    backfill: dict | None = None,
     busy: frozenset = frozenset(),
     total: int | None = None,
     disk_used: int | None = None,
@@ -68,6 +69,7 @@ def home_html(
 <main id="archive">
   <div class="archive-head"><h2>Archive</h2><span class="count" id="archive-count">{count}</span></div>
   {_health_html(health or {})}
+  {_backfill_html(backfill or {})}
   <form class="archive-tools" method="get" action="/">
     <div class="find">
       <input name="q" value="{q_val}" placeholder="search title, channel, id, transcript…" autocomplete="off">

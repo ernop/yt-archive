@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .. import db, llm
+from ..backfill import BackfillManager
 from ..budget import BudgetExceeded
 from ..creators import CreatorBrowser, browse_url, playlist_browse_url
 from ..db import list_creator_videos, normalize_video_sort
@@ -91,8 +92,14 @@ def _byte_range(header: str | None, size: int):
     return start, end
 
 
-def make_handler(data_dir: Path, queue: JobQueue, work_queue: DerivedWorkQueue):
+def make_handler(
+    data_dir: Path,
+    queue: JobQueue,
+    work_queue: DerivedWorkQueue,
+    backfill_manager: BackfillManager | None = None,
+):
     creators = CreatorBrowser(data_dir, queue)
+    backfill = backfill_manager or BackfillManager(data_dir, queue)
     key = bookmarklet_key(data_dir).encode("ascii")
 
     class Handler(BaseHTTPRequestHandler):
@@ -127,6 +134,7 @@ def make_handler(data_dir: Path, queue: JobQueue, work_queue: DerivedWorkQueue):
                         list_items(data_dir, q, sort), q, data_dir, sort,
                         bookmarklet=key.decode("ascii"),
                         health=db.archive_needs_summary(data_dir),
+                        backfill=backfill.status(),
                         busy=frozenset(db.open_video_ids(data_dir)),
                         total=db.count_videos(data_dir),
                         disk_used=db.archive_disk_bytes(data_dir),
@@ -200,6 +208,13 @@ def make_handler(data_dir: Path, queue: JobQueue, work_queue: DerivedWorkQueue):
                 except ValueError:
                     limit = db.WAITING_SHOWN
                 return self._json(db.queue_overview(data_dir, limit))
+            if path == "/api/backfill":
+                return self._json(
+                    {
+                        **backfill.status(),
+                        "unavailable": db.list_unavailable(data_dir, limit=100),
+                    }
+                )
             if path.startswith("/api/job/"):
                 job = queue.get(path.split("/", 3)[-1])
                 if not job:
@@ -287,6 +302,27 @@ def make_handler(data_dir: Path, queue: JobQueue, work_queue: DerivedWorkQueue):
                     return self._json({"error": str(exc)}, 400)
             if parsed.path == "/api/update-archive":
                 return self._update_archive()
+            if parsed.path == "/api/backfill/toggle":
+                payload = self._read_json()
+                if payload is None:
+                    return
+                if "enabled" not in payload or not isinstance(payload["enabled"], bool):
+                    return self._json({"error": "enabled must be a boolean"}, 400)
+                source_id = payload.get("source_id")
+                if source_id is not None and (not isinstance(source_id, str) or not source_id.strip()):
+                    return self._json({"error": "source_id must be a non-empty string or null"}, 400)
+                changed = db.set_backfill_source_enabled(
+                    data_dir, source_id.strip() if source_id else None, payload["enabled"]
+                )
+                if source_id and not changed:
+                    return self._json({"error": f"unknown backfill source: {source_id}"}, 404)
+                backfill.wake()
+                return self._json(backfill.status())
+            if parsed.path == "/api/backfill/sync":
+                if self._read_json() is None:
+                    return
+                result = backfill.trigger_sync()
+                return self._json(result, 202)
             if parsed.path == "/api/jobs/clear-waiting":
                 if self._read_json() is None:
                     return
@@ -777,9 +813,11 @@ def serve(data_dir: Path | None = None, host: str = "127.0.0.1", port: int = 876
     n = rebuild(data_dir)
     queue = JobQueue(data_dir, live_clip_max_seconds=settings["live_clip_max_seconds"])
     work_queue = DerivedWorkQueue(data_dir)
+    backfill_manager = BackfillManager(data_dir, queue, settings["backfill"])
+    backfill_manager.start()
     keep_yt_dlp_current_hourly(data_dir)
     httpd = ThreadingHTTPServer(
-        (host, port), make_handler(data_dir, queue, work_queue)
+        (host, port), make_handler(data_dir, queue, work_queue, backfill_manager)
     )
     print(f"ytarchive  http://{host}:{port}/  data={data_dir}  index={n} ({db_path(data_dir)})", flush=True)
     httpd.serve_forever()

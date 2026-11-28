@@ -15,6 +15,8 @@ ADD_ROUTES = {
     "bookmarklet": "Bookmarklet",
     "pasted": "Pasted",
     "picker": "Picker",
+    "liked": "Liked",
+    "backfill": "Backfill",
     "matthoom": "Matthoom",
     "cli": "Command line",
 }

@@ -6,6 +6,14 @@ import math
 from pathlib import Path
 
 DEFAULT_LIVE_CLIP_MAX_SECONDS = 3600
+DEFAULT_BACKFILL_SETTINGS = {
+    "enabled": True,
+    "min_free_gb": 100,
+    "max_per_hour": 30,
+    "idle_seconds": 30,
+    "refresh_hours": 24,
+    "poll_seconds": 60,
+}
 DEFAULT_ENGLISH_SETTINGS = {
     "provider": "openai",
     "model": "gpt-6-luna",
@@ -21,8 +29,36 @@ ENGLISH_PROVIDERS = frozenset({"ollama", "anthropic", "openai", "gemini"})
 ENGLISH_EFFORTS = frozenset({"", "low", "medium", "high"})
 
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "settings.json"
-_KNOWN_KEYS = frozenset({"live_clip_max_seconds", "english"})
+_KNOWN_KEYS = frozenset({"live_clip_max_seconds", "english", "backfill"})
 _KNOWN_ENGLISH_KEYS = frozenset(DEFAULT_ENGLISH_SETTINGS)
+_KNOWN_BACKFILL_KEYS = frozenset(DEFAULT_BACKFILL_SETTINGS)
+
+
+def _validate_backfill(raw, target: Path) -> dict:
+    if raw is None:
+        return dict(DEFAULT_BACKFILL_SETTINGS)
+    if not isinstance(raw, dict):
+        raise ValueError(f"{target}: backfill must be a JSON object")
+    unknown = sorted(set(raw) - _KNOWN_BACKFILL_KEYS)
+    if unknown:
+        raise ValueError(f"{target}: unknown backfill setting(s): {', '.join(unknown)}")
+    cfg = {**DEFAULT_BACKFILL_SETTINGS, **raw}
+    if not isinstance(cfg["enabled"], bool):
+        raise ValueError(f"{target}: backfill.enabled must be a boolean")
+    max_hr = cfg["max_per_hour"]
+    if isinstance(max_hr, bool) or not isinstance(max_hr, int) or not (1 <= max_hr <= 100):
+        raise ValueError(f"{target}: backfill.max_per_hour must be an integer between 1 and 100")
+    for key, lo, hi in (
+        ("min_free_gb", 0, 10000),
+        ("idle_seconds", 0, 3600),
+        ("refresh_hours", 1, 720),
+        ("poll_seconds", 5, 3600),
+    ):
+        val = cfg[key]
+        if isinstance(val, bool) or not isinstance(val, (int, float)) or not math.isfinite(val) or not (lo <= val <= hi):
+            raise ValueError(f"{target}: backfill.{key} must be a number between {lo} and {hi}")
+        cfg[key] = float(val)
+    return cfg
 
 
 def _validate_english(raw, target: Path) -> dict:
@@ -64,6 +100,7 @@ def load_settings(path: Path | None = None) -> dict:
         return {
             "live_clip_max_seconds": float(DEFAULT_LIVE_CLIP_MAX_SECONDS),
             "english": dict(DEFAULT_ENGLISH_SETTINGS),
+            "backfill": dict(DEFAULT_BACKFILL_SETTINGS),
         }
     try:
         raw = json.loads(target.read_text(encoding="utf-8"))
@@ -80,4 +117,5 @@ def load_settings(path: Path | None = None) -> dict:
     return {
         "live_clip_max_seconds": float(cap),
         "english": _validate_english(raw.get("english"), target),
+        "backfill": _validate_backfill(raw.get("backfill"), target),
     }

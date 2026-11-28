@@ -13,6 +13,7 @@ from .download import (
     clear_archive_extras,
     download,
     format_cap,
+    permanent_unavailable_reason,
     start_download,
 )
 from .framesheet import ensure_preview, make_shots, retile_sheets
@@ -94,28 +95,49 @@ class JobQueue:
             self._live_threads: set[threading.Thread] = set()
 
     def submit(
-        self, url: str, *, force_video: bool = False, force_shots: bool = False, via: str | None = None
+        self,
+        url: str,
+        *,
+        force_video: bool = False,
+        force_shots: bool = False,
+        via: str | None = None,
+        priority: int = db.PRIORITY_NORMAL,
+        title: str = "",
     ) -> dict:
         """Queue a video. Without force, an open job is reused and an up-to-date video
         is reported as complete instead of queueing a job that would do nothing.
         `via` names how a video was asked for (db.ADD_ROUTES); a redo of an archived video
-        passes none."""
+        passes none. Lower `priority` runs first (normal=0 ahead of backfill=10)."""
         self._ensure_live_state()
         video_id = parse_video_id(url)
         if via is not None:
             db.check_add_route(via)
         with self._cv:
-            result = self._submit_locked(url, video_id, force_video, force_shots)
+            result = self._submit_locked(
+                url, video_id, force_video, force_shots, priority=priority, title=title
+            )
             if via is not None:
                 db.note_first_add(self.data_dir, video_id, via)
         return result
 
-    def _submit_locked(self, url: str, video_id: str, force_video: bool, force_shots: bool) -> dict:
+    def _submit_locked(
+        self,
+        url: str,
+        video_id: str,
+        force_video: bool,
+        force_shots: bool,
+        *,
+        priority: int = db.PRIORITY_NORMAL,
+        title: str = "",
+    ) -> dict:
         if not force_video and not force_shots:
             existing = db.find_open_job(self.data_dir, video_id)
             if existing:
                 with self._live_lock:
                     self._early_stops.discard(existing["job_id"])
+                if existing["status"] == "queued" and priority < existing.get("priority", db.PRIORITY_NORMAL):
+                    db.promote_queued_job(self.data_dir, existing["job_id"], priority)
+                    existing = db.get_job(self.data_dir, existing["job_id"]) or existing
                 return {**existing, "existing": True}
             if find_video_file(self.data_dir, video_id) and not archive_needs(
                 self.data_dir, video_id
@@ -129,9 +151,19 @@ class JobQueue:
             video_id,
             force_video=force_video,
             force_shots=force_shots,
+            title=title,
+            priority=priority,
         )
         self._cv.notify()
         return job
+
+    def is_idle(self) -> bool:
+        """True when no jobs are running or queued and no live clip is recording."""
+        self._ensure_live_state()
+        return not db.has_open_jobs(self.data_dir) and not self.active_live_video_ids()
+
+    def set_on_job_done(self, callback) -> None:
+        self._on_job_done = callback
 
     def stop_played(self, video_id: str) -> dict:
         """A player watcher says the user stopped hearing video_id (docs/download.md, "Live streams").
@@ -307,6 +339,7 @@ class JobQueue:
                     self._handoff_live_clip(job, result, progress, log)
                     return
                 video = result
+                db.clear_unavailable(self.data_dir, video_id)
                 db.update_job(self.data_dir, job_id, download="done")
                 did["download"] = "downloaded"
             else:
@@ -316,11 +349,11 @@ class JobQueue:
             info = load_archive_info(self.data_dir, video_id)
             needs = info["needs"]
             has_sheets = bool(framesheet_paths(self.data_dir, video_id))
-            long_video = skips_default_shots(info.get("duration"))
+            skip_shots = skips_default_shots(info.get("duration"))
             need_shots = job["shots"] != "done" and (
                 job["force_shots"]
                 or bool({"shots", "reshoot"} & set(needs))
-                or ((did_download or job["force_video"]) and (not long_video or has_sheets))
+                or ((did_download or job["force_video"]) and (not skip_shots or has_sheets))
             )
             if need_shots:
                 db.update_job(self.data_dir, job_id, shots="running")
@@ -345,8 +378,8 @@ class JobQueue:
                 did["shots"] = "list thumbnail"
             else:
                 skip("shots")
-                if long_video and not has_sheets:
-                    log("skipping shots by default (video is over 30m)")
+                if skip_shots and not has_sheets:
+                    log("skipping shots (made on demand)")
                 else:
                     log("framesheet already exists")
 
@@ -374,13 +407,39 @@ class JobQueue:
             db.finish_job(self.data_dir, job_id, error=str(exc) or "stream has not started")
             log(f"error: {exc}")
         except Exception as exc:
-            db.finish_job(self.data_dir, job_id, error=str(exc) or type(exc).__name__)
-            log(f"error: {exc}")
-            traceback.print_exc()
+            err_text = str(exc) or type(exc).__name__
+            gone_reason = permanent_unavailable_reason(err_text)
+            if gone_reason:
+                db.mark_unavailable(
+                    self.data_dir,
+                    video_id,
+                    reason=gone_reason,
+                    title=job.get("title") or "",
+                    source="download",
+                )
+            if gone_reason and job.get("priority", db.PRIORITY_NORMAL) >= db.PRIORITY_BACKFILL:
+                db.finish_job(
+                    self.data_dir,
+                    job_id,
+                    status="gone",
+                    error=err_text,
+                    message=f"unavailable: {gone_reason}",
+                )
+                log(f"permanently unavailable ({gone_reason}); noted and skipped")
+            else:
+                db.finish_job(self.data_dir, job_id, error=err_text)
+                log(f"error: {exc}")
+                traceback.print_exc()
         finally:
             if not handed_to_live:
                 with self._live_lock:
                     self._early_stops.discard(job_id)
+                cb = getattr(self, "_on_job_done", None)
+                if callable(cb):
+                    try:
+                        cb(job_id)
+                    except Exception:
+                        traceback.print_exc()
 
     def _handoff_live_clip(self, job: dict, session: LiveClipSession, progress, log) -> None:
         """Move an active live recording onto its own thread so the main queue lane keeps going."""
@@ -434,8 +493,8 @@ class JobQueue:
                     )
                     log("live stream stopped before recording started")
                     return
-                long_video = skips_default_shots(load_archive_info(self.data_dir, video_id).get("duration"))
-                waiting_for = "MP3 audio" if long_video else "shots"
+                skip_shots = skips_default_shots(load_archive_info(self.data_dir, video_id).get("duration"))
+                waiting_for = "MP3 audio" if skip_shots else "shots"
                 db.update_job(
                     self.data_dir,
                     job_id,

@@ -251,7 +251,7 @@ class LiveStreamQueueTests(unittest.TestCase):
         )
         self.assertTrue(done, f"job did not finish: {db.get_job(self.data, job['job_id'])}")
         self.assertEqual(done["download"], "done")
-        self.assertEqual(done["shots"], "done")
+        self.assertEqual(done["shots"], "skipped")
         self.assertEqual(done["audio"], "done")
 
         self.assertIn({"event": "sigint", "video_id": vid}, self._trace())
@@ -260,7 +260,7 @@ class LiveStreamQueueTests(unittest.TestCase):
         self.assertEqual(info["live_clip"]["stopped_by"], "stop signal")
         self.assertTrue(info["live_clip"]["started_at"])
         self.assertTrue(info["live_clip"]["ended_at"])
-        self.assertTrue(framesheet_paths(self.data, vid))
+        self.assertEqual(framesheet_paths(self.data, vid), [])
         self.assertTrue(soundtrack_path(self.data, vid).is_file())
 
         page_code, html = self._request(handler_class, f"/v/{vid}")
@@ -285,7 +285,7 @@ class LiveStreamQueueTests(unittest.TestCase):
         self.assertIn({"event": "sigint", "video_id": vid}, self._trace())
         info = load_archive_info(self.data, vid)
         self.assertEqual(info["live_clip"]["stopped_by"], "cap")
-        self.assertEqual(done["shots"], "done")
+        self.assertEqual(done["shots"], "skipped")
         self.assertEqual(done["audio"], "done")
 
     def test_live_stream_that_ends_naturally_records_stream_ended(self):

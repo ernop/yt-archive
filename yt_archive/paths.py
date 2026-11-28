@@ -44,18 +44,13 @@ NEEDS = {
     "audio": "no MP3 audio",
 }
 
-# Videos over 30 minutes skip automatic shot/framesheet generation (docs/framesheets.md).
-AUTO_SHOTS_MAX_SECONDS = 30 * 60
+# Shots and framesheets are made on demand rather than during default downloads (docs/framesheets.md).
+SHOTS_ON_DEMAND = True
 
 
-def skips_default_shots(duration) -> bool:
-    """Whether a video's duration exceeds the automatic shots limit (> 30 minutes)."""
-    if isinstance(duration, bool) or duration is None:
-        return False
-    try:
-        return float(duration) > AUTO_SHOTS_MAX_SECONDS
-    except (TypeError, ValueError):
-        return False
+def skips_default_shots(duration=None) -> bool:
+    """Whether default downloads skip shot/framesheet generation (all videos: made on demand)."""
+    return SHOTS_ON_DEMAND
 
 
 def default_data_dir() -> Path:
