@@ -199,6 +199,23 @@ main.split-view { display: block; }
 .player-wrap.dock-top .stage-dock { order: 0; }
 .player-wrap.dock-top .stage-splitter { order: 1; }
 .player-wrap.dock-top .stage-video-area { order: 2; }
+.player-wrap.dock-left, .player-wrap.dock-right { flex-direction: row; }
+.player-wrap.dock-left .stage-dock,
+.player-wrap.dock-right .stage-dock {
+  width: 38vw; max-width: 58vw; max-height: none; height: 100%;
+}
+.player-wrap.dock-left .stage-dock { order: 0; }
+.player-wrap.dock-left .stage-splitter { order: 1; }
+.player-wrap.dock-right .stage-splitter { order: 3; }
+.player-wrap.dock-right .stage-dock { order: 4; }
+.player-wrap.dock-left .stage-splitter,
+.player-wrap.dock-right .stage-splitter {
+  flex: 0 0 8px; width: 8px; height: auto; cursor: ew-resize;
+  border-top: 0; border-bottom: 0;
+  border-left: 1px solid #2b3444; border-right: 1px solid #2b3444;
+}
+.player-wrap.dock-left .stage-splitter::after,
+.player-wrap.dock-right .stage-splitter::after { width: 3px; height: 48px; }
 .stage-dock .speaker-lanes { border: 0; border-radius: 0; box-shadow: none; }
 
 /* Windowed Theater stage height resizer along bottom edge of player-wrap */
@@ -323,20 +340,20 @@ html.handles-hover .fc-stage, html.handles-hidden .fc-stage { border-radius: 5px
 }
 .fc-ruler { position: relative; overflow: hidden; cursor: pointer; }
 .fc-row {
-  display: grid; grid-template-columns: var(--fc-gutter, 6.2rem) minmax(0, 1fr);
+  display: grid; grid-template-columns: var(--fc-gutter, 8.8rem) minmax(0, 1fr);
   height: calc(var(--row-base-rem, 2.55rem) * var(--fc-scale));
   border-bottom: 1px solid rgba(255, 255, 255, 0.09);
 }
 .fc-row:last-child { border-bottom: 0; }
 .fc-label {
-  display: flex; align-items: center; gap: .26rem; padding: 0 .3rem 0 .24rem;
+  display: flex; align-items: center; gap: .34rem; padding: 0 .38rem 0 .32rem;
   border-right: 1px solid rgba(255, 255, 255, 0.12);
-  font-size: calc(.76rem * var(--fc-scale)); font-weight: 800;
+  font-size: calc(.84rem * var(--fc-scale)); font-weight: 800;
   color: var(--spk-color, #fff); background: rgba(10, 13, 18, 0.88);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .fc-label.sub-lbl {
-  font-size: calc(.7rem * var(--fc-scale)); font-weight: 700;
+  font-size: calc(.76rem * var(--fc-scale)); font-weight: 700;
   box-shadow: inset 3px 0 var(--spk-color, #fff);
 }
 .fc-track { position: relative; overflow: hidden; cursor: pointer; }
@@ -386,12 +403,13 @@ html.handles-hover .spk-float-card.is-moving .fc-rz-se { opacity: .9; }
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
 }
 .lanes-stage {
+  --lane-gutter: clamp(13.5rem, 15vw, 18rem);
   position: relative; user-select: none; display: flex; flex-direction: column;
 }
 .lanes-body { order: 2; display: flex; flex-direction: column; }
 .lanes-ruler-row {
-  display: grid; grid-template-columns: 10.6rem minmax(0, 1fr);
-  border-top: 1px solid #222730; background: #0d1015; height: 1.52rem; order: 3;
+  display: grid; grid-template-columns: var(--lane-gutter) minmax(0, 1fr);
+  border-top: 1px solid #222730; background: #0d1015; height: 1.56rem; order: 3;
 }
 .lanes-stage.timer-top .lanes-ruler-row {
   order: 1; border-top: 0; border-bottom: 1px solid #222730;
@@ -399,10 +417,17 @@ html.handles-hover .spk-float-card.is-moving .fc-rz-se { opacity: .9; }
 .lanes-stage.timer-hidden .lanes-ruler-row { display: none; }
 .lanes-gutter {
   display: flex; align-items: center; justify-content: space-between; gap: .25rem;
-  padding: 0 .45rem; border-right: 1px solid #222730;
-  font: 700 .75rem/1.52rem var(--mono); color: #9ec5fe;
+  padding: 0 .58rem; border-right: 1px solid #222730;
+  font: 700 .8rem/1.56rem var(--mono); color: #9ec5fe;
   font-variant-numeric: tabular-nums; cursor: pointer;
 }
+.gutter-rz {
+  position: absolute; top: 0; bottom: 0; left: calc(var(--lane-gutter) - 3px);
+  width: 7px; cursor: ew-resize; z-index: 12; touch-action: none;
+}
+.gutter-rz:hover, .gutter-rz.is-active { background: rgba(124, 196, 255, 0.35); }
+.lanes-stage.all-floating .gutter-rz { display: none; }
+html.handles-hidden .gutter-rz { display: none; }
 .lanes-gutter:hover { background: #151b26; color: #fff; }
 .lanes-ruler { position: relative; overflow: hidden; cursor: pointer; }
 .ruler-tick {
@@ -466,7 +491,7 @@ html.handles-hover .spk-float-card.is-moving .fc-rz-se { opacity: .9; }
 .spk-deck-resizer:hover { background: rgba(124, 196, 255, 0.16); }
 
 .lane-row {
-  display: grid; grid-template-columns: 10.6rem minmax(0, 1fr);
+  display: grid; grid-template-columns: var(--lane-gutter) minmax(0, 1fr);
   border-bottom: 1px solid #1b1f27;
   height: calc(var(--row-base-rem, 3.0rem) * var(--spk-scale, 1));
 }
@@ -474,7 +499,7 @@ html.handles-hover .spk-float-card.is-moving .fc-rz-se { opacity: .9; }
 .spk-deck.no-gutter .lane-label { display: none; }
 .lane-row:last-of-type { border-bottom: 0; }
 .deck-mini-ruler {
-  display: grid; grid-template-columns: 10.6rem minmax(0, 1fr);
+  display: grid; grid-template-columns: var(--lane-gutter) minmax(0, 1fr);
   height: 1.25rem; background: #0d1015; border-top: 1px solid #222730;
 }
 .spk-deck.no-gutter .deck-mini-ruler { grid-template-columns: minmax(0, 1fr); }
@@ -482,38 +507,40 @@ html.handles-hover .spk-float-card.is-moving .fc-rz-se { opacity: .9; }
 .deck-mini-ruler .ruler-tick { font-size: .68rem; line-height: 1.25rem; }
 
 .lane-label {
-  display: flex; align-items: center; gap: .32rem; padding: 0 .35rem 0 .28rem;
-  border-right: 1px solid #222730; font-size: calc(.86rem * min(1.25, var(--spk-scale, 1)));
+  display: flex; align-items: center; gap: .44rem; padding: 0 .45rem 0 .38rem;
+  border-right: 1px solid #222730; font-size: calc(.96rem * min(1.25, var(--spk-scale, 1)));
   font-weight: 800; color: var(--spk-color, #fff); background: #0c0e12;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; touch-action: none;
 }
 .lane-label::before {
-  content: ""; width: .48rem; height: .48rem; border-radius: 999px; flex: 0 0 auto;
+  content: ""; width: .52rem; height: .52rem; border-radius: 999px; flex: 0 0 auto;
   background: var(--spk-color, #fff);
 }
 .lane-label:hover { background: #151922; }
 .lane-label.filtered { background: #182130; box-shadow: inset 3px 0 var(--spk-color, #fff); }
 .lane-label.sub-lbl {
-  font-size: calc(.74rem * min(1.2, var(--spk-scale, 1))); font-weight: 700;
-  color: var(--spk-color, #fff); background: #090b0f;
-  padding-left: .48rem; box-shadow: inset 3px 0 var(--spk-color, #fff); cursor: pointer;
+  font-size: calc(.84rem * min(1.2, var(--spk-scale, 1))); font-weight: 700;
+  color: #e2e8f0; background: #090b0f;
+  padding-left: .62rem; box-shadow: inset 3px 0 var(--spk-color, #fff); cursor: pointer;
 }
 .lane-label.sub-lbl::before, .lane-label.has-avatar::before { display: none; }
+.lbl-stack {
+  display: flex; flex-direction: column; justify-content: center;
+  min-width: 0; flex: 1 1 auto; gap: 1px; line-height: 1.18;
+}
 .lbl-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.lbl-kind {
-  margin-left: auto; font: 700 .65rem/1.2 var(--mono); padding: .04rem .24rem;
-  border-radius: 3px; border: 1px solid var(--spk-color, #7cc4ff); color: var(--spk-color, #fff);
-  opacity: .9; flex: 0 0 auto;
+.lbl-sub {
+  font-size: .72rem; font-weight: 600; color: #94a3b8;
+  overflow: hidden; text-overflow: ellipsis; line-height: 1.15;
 }
 .lbl-cfg-btn {
-  margin-left: auto; padding: .02rem .24rem; font-size: .72rem; line-height: 1.2;
-  border-radius: 3px; border: 1px solid #334155; background: #111620; color: #cbd5e1;
+  margin-left: auto; padding: .08rem .32rem; font-size: .78rem; line-height: 1.2;
+  border-radius: 4px; border: 1px solid #334155; background: #111620; color: #cbd5e1;
   flex: 0 0 auto; cursor: pointer;
 }
 .lbl-cfg-btn:hover { border-color: #7cc4ff; color: #fff; background: #1d283a; }
-.lbl-kind + .lbl-cfg-btn { margin-left: .18rem; }
 .lbl-grip {
-  color: rgba(255, 255, 255, 0.34); font-size: .8em; line-height: 1; flex: 0 0 auto;
+  color: rgba(255, 255, 255, 0.34); font-size: .85em; line-height: 1; flex: 0 0 auto;
   letter-spacing: -1px;
 }
 .lane-label:hover .lbl-grip { color: rgba(255, 255, 255, 0.88); }
@@ -525,11 +552,11 @@ html.handles-hover .spk-float-card.is-moving .fc-rz-se { opacity: .9; }
 .lane-row.row-over-bot { box-shadow: inset 0 -2px 0 var(--accent); }
 
 .spk-avatar {
-  width: 24px; height: 24px; border-radius: 999px; object-fit: cover; flex: 0 0 auto;
+  width: 30px; height: 30px; border-radius: 999px; object-fit: cover; flex: 0 0 auto;
   border: 2px solid var(--spk-color, #7cc4ff); background: #141820;
 }
-.spk-avatar.av-sm { width: 19px; height: 19px; border-width: 1.5px; }
-.spk-avatar.av-xs { width: 17px; height: 17px; border-width: 1.5px; }
+.spk-avatar.av-sm { width: 21px; height: 21px; border-width: 1.5px; }
+.spk-avatar.av-xs { width: 18px; height: 18px; border-width: 1.5px; }
 
 .lane-track { position: relative; overflow: hidden; cursor: pointer; background: #08090c; }
 .lane-ov-band {
@@ -811,16 +838,24 @@ html.handles-hover .spk-float-card.is-moving .fc-rz-se { opacity: .9; }
 
 /* Context menu & Config popovers (spacious, readable, plain-English) */
 .stream-ctx-menu, .cfg-popover {
-  position: fixed; z-index: 260; min-width: 21.5rem; max-width: 27.5rem;
+  position: fixed; z-index: 260; min-width: 19.5rem; max-width: 26rem;
   max-height: calc(100vh - 20px); overflow-y: auto;
   background: #10151f; border: 1px solid #425066; border-radius: 10px;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78); padding: .5rem 0;
-  color: #f8fafc; font-size: .9rem; line-height: 1.38; user-select: none;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.78); padding: .42rem 0;
+  color: #f8fafc; font-size: .9rem; line-height: 1.35; user-select: none;
+}
+.stream-ctx-menu.is-dragging-pop, .cfg-popover.is-dragging-pop {
+  border-color: #7cc4ff; box-shadow: 0 22px 54px rgba(0, 0, 0, 0.88);
 }
 .ctx-head {
-  display: flex; align-items: center; gap: .55rem; padding: .45rem 1rem .6rem;
-  font-size: .95rem; font-weight: 800; color: #e2efff; border-bottom: 1px solid #222b3a;
+  display: flex; align-items: center; gap: .5rem; padding: .42rem .95rem .54rem;
+  font-size: .93rem; font-weight: 800; color: #e2efff; border-bottom: 1px solid #222b3a;
+  cursor: move; touch-action: none;
 }
+.ctx-head::before {
+  content: "⋮⋮"; color: #64748b; font-size: .82rem; letter-spacing: -1px; flex: 0 0 auto;
+}
+.ctx-head:hover::before { color: #9ec5fe; }
 .ctx-head-close {
   margin-left: auto; padding: .1rem .48rem; font-size: .9rem; line-height: 1.25;
   border: 1px solid #334155; border-radius: 6px; background: transparent; color: #cbd5e1;
@@ -1127,9 +1162,26 @@ html.no-furigana .v-ja { line-height: 1.35; }
   main.split-view > .viz-stage { grid-column: 1 / -1; grid-row: 2; margin-top: 0; }
   main.split-view > .vocab-panel,
   main.split-view > .notes-panel { grid-column: 1 / -1; margin-top: 0; }
+
+  main.rows-beside {
+    display: grid; column-gap: .75rem; row-gap: .55rem; align-items: start;
+  }
+  main.rows-beside.rows-left {
+    grid-template-columns: var(--rows-side-w, 40%) minmax(0, 1fr);
+  }
+  main.rows-beside.rows-right {
+    grid-template-columns: minmax(0, 1fr) var(--rows-side-w, 40%);
+  }
+  main.rows-beside.rows-left > .viz-stage { grid-column: 1; grid-row: 1; margin: 0; }
+  main.rows-beside.rows-left > .player-wrap { grid-column: 2; grid-row: 1; }
+  main.rows-beside.rows-right > .player-wrap { grid-column: 1; grid-row: 1; }
+  main.rows-beside.rows-right > .viz-stage { grid-column: 2; grid-row: 1; margin: 0; }
+  main.rows-beside > .transcript,
+  main.rows-beside > .vocab-panel,
+  main.rows-beside > .notes-panel { grid-column: 1 / -1; margin-top: 0; }
 }
 @media (max-width: 760px) {
-  .lanes-ruler-row, .lane-row, .deck-mini-ruler { grid-template-columns: 6.8rem minmax(0, 1fr); }
+  .lanes-stage { --lane-gutter: 8.5rem; }
   .segment { grid-template-columns: 4.2rem 5.8rem minmax(0, 1fr); gap: .38rem; }
   .note-row { grid-template-columns: 4rem 6rem minmax(0, 1fr) auto; }
   .vocab-row { grid-template-columns: minmax(0, 1fr) auto; }
@@ -1183,9 +1235,15 @@ APP_JS = r"""(() => {
     videoAlignX: 'center',  // 'left' | 'center' | 'right'
     videoAlignY: 'center',  // 'top' | 'center' | 'bottom'
     videoAspect: '16:9',    // '16:9' | '4:3' | '21:9'
-    fsDock: 'bottom',       // 'bottom' (below video) | 'top' | 'off' (float only)
-    fsDockH: 0,             // 0 = auto, >0 = explicit px height dragged via splitter
-    winStageH: 0,           // 0 = auto single-screen fit in stacked/theater mode, >0 = dragged px
+    rowsSide: 'below',      // 'below' | 'left' | 'right'
+    rowsSidePct: 40,        // 25 .. 55 (% page width when rowsSide is 'left' or 'right')
+    rowsWidthMode: 'full',  // 'video' (match video) | 'full' | 'custom'
+    rowsWidthPct: 75,       // 40 .. 100 (when rowsWidthMode === 'custom')
+    rowsAlign: 'center',    // 'left' | 'center' | 'right' (when rowsWidthMode === 'custom')
+    gutterPx: 0,            // 0 = responsive default (200..270px), or 120..380px
+    fsDock: 'bottom',       // 'bottom' | 'left' | 'right' | 'top' | 'off' (float only)
+    fsDockH: 0,             // 0 = auto, >0 = explicit px dragged via splitter
+    winStageH: 0,           // 0 = auto single-screen fit, >0 = dragged px
     timerPos: 'bottom',     // 'bottom' (DEFAULT) | 'top' | 'hidden'
     handlesMode: 'hover',   // 'hover' | 'show' | 'hidden' (locked)
   };
@@ -1230,8 +1288,9 @@ APP_JS = r"""(() => {
   let scrollCfg = (() => {
     const c = loadJsonStorage('ovpub.scrollCfg', DEFAULT_SCROLL_CFG);
     if (!['smooth', 'page-slide', 'page-snap'].includes(c.mode)) c.mode = DEFAULT_SCROLL_CFG.mode;
-    c.jumpAt = Math.max(0.6, Math.min(0.95, Number(c.jumpAt) || DEFAULT_SCROLL_CFG.jumpAt));
-    c.landAt = Math.max(0.05, Math.min(0.45, Number(c.landAt) || DEFAULT_SCROLL_CFG.landAt));
+    c.jumpAt = Math.max(0.55, Math.min(0.95, Number(c.jumpAt) || DEFAULT_SCROLL_CFG.jumpAt));
+    const maxLand = c.mode === 'smooth' ? 0.80 : Math.min(0.45, c.jumpAt - 0.15);
+    c.landAt = Math.max(0.05, Math.min(maxLand, Number(c.landAt) || DEFAULT_SCROLL_CFG.landAt));
     c.showGuide = c.showGuide !== false;
     c.slideMs = Math.max(120, Math.min(600, Number(c.slideMs) || DEFAULT_SCROLL_CFG.slideMs));
     return c;
@@ -1296,6 +1355,7 @@ APP_JS = r"""(() => {
   let ctxMenuState = null;
   let openPopoverKind = ''; // '' | 'layout' | 'labels' | 'scroll' | 'all-speakers' | 'speaker:<name>'
   const openMoreSections = new Set();
+  let suppressDocClickUntil = 0;
 
   let hasProsody = false;
   let prosodyDt = 0.06;
@@ -1434,55 +1494,55 @@ APP_JS = r"""(() => {
   function buildStreamRegistry() {
     const list = [];
     if (hasStudy && doc && doc.language === 'es') {
-      const origLbl = doc.dialect === 'ar' ? 'Argentinian Spanish (original)' : 'Spanish (original)';
+      const origLbl = doc.dialect === 'ar' ? 'Argentinian Spanish' : 'Spanish';
       list.push({
         id: 'es', label: origLbl, short: 'Spanish',
-        desc: 'What the speaker actually said', group: 'speech', baseRem: 2.9,
+        tip: 'Original spoken Spanish', group: 'speech', baseRem: 2.9,
       });
       if (doc.segments.some(s => s.std)) {
         list.push({
-          id: 'es-std', label: 'Standard Spanish (neutral wording)', short: 'Standard Spanish',
-          desc: 'Rewritten without regional slang', group: 'study', baseRem: 2.1,
+          id: 'es-std', label: 'Standard Spanish', short: 'Standard Spanish',
+          tip: 'Neutral Spanish without regional slang', group: 'study', baseRem: 2.1,
         });
       }
       if (doc.segments.some(s => s.tokens.length && s.tokens.some(t => t.gloss))) {
         list.push({
-          id: 'literal', label: 'Word-by-word English (grammar & nuances)', short: 'Word-by-word',
-          desc: 'Literal word meanings with grammar & connotation cues', group: 'study', baseRem: 2.5,
+          id: 'literal', label: 'Word-by-word English', short: 'Word-by-word',
+          tip: 'Literal word meanings with grammar and connotation cues', group: 'study', baseRem: 2.5,
         });
       }
       if (doc.segments.some(s => s.en)) {
         list.push({
           id: 'en', label: 'Translated English', short: 'English',
-          desc: 'Natural full-sentence English translation', group: 'study', baseRem: 2.15,
+          tip: 'Natural English translation', group: 'study', baseRem: 2.15,
         });
       }
     } else if (hasStudy && isCjk) {
       const isZh = doc && doc.language === 'zh';
       list.push({
         id: 'ja-furi',
-        label: isZh ? 'Mandarin (with pinyin guides)' : 'Japanese (with pronunciation guides)',
-        short: isZh ? 'Mandarin + pinyin' : 'Japanese + guides',
-        desc: isZh ? 'Characters with pinyin readings above' : 'Japanese with pronunciation readings above characters',
+        label: isZh ? 'Mandarin (with pinyin)' : 'Japanese (with readings)',
+        short: isZh ? 'Mandarin + pinyin' : 'Japanese + readings',
+        tip: isZh ? 'Characters with pinyin above' : 'Japanese with furigana above kanji',
         group: 'speech', baseRem: 3.45,
       });
       list.push({
         id: 'ja',
-        label: isZh ? 'Mandarin (characters only)' : 'Japanese (no pronunciation guides)',
+        label: isZh ? 'Mandarin (plain)' : 'Japanese (plain)',
         short: isZh ? 'Mandarin' : 'Japanese',
-        desc: 'Original script without readings above',
+        tip: 'Original script without readings above',
         group: 'speech', baseRem: 2.9,
       });
       if (doc.segments.some(s => s.tokens.length && s.tokens.some(t => t.gloss))) {
         list.push({
-          id: 'literal', label: 'Word-by-word English (grammar & nuances)', short: 'Word-by-word',
-          desc: 'Literal word meanings with grammar & connotation cues', group: 'study', baseRem: 2.5,
+          id: 'literal', label: 'Word-by-word English', short: 'Word-by-word',
+          tip: 'Literal word meanings with grammar and connotation cues', group: 'study', baseRem: 2.5,
         });
       }
       if (doc.segments.some(s => s.en)) {
         list.push({
           id: 'en', label: 'Translated English', short: 'English',
-          desc: 'Natural full-sentence English translation', group: 'study', baseRem: 2.15,
+          tip: 'Natural English translation', group: 'study', baseRem: 2.15,
         });
       }
     } else {
@@ -1490,15 +1550,15 @@ APP_JS = r"""(() => {
       const langName = doc && langNames[doc.language] ? langNames[doc.language] : '';
       list.push({
         id: 'text',
-        label: langName ? (langName + ' speech (original)') : 'Spoken words',
-        short: langName || 'Words',
-        desc: 'Timed spoken words synced to audio',
+        label: langName || 'Speech',
+        short: langName || 'Speech',
+        tip: 'Spoken transcript synced to audio',
         group: 'speech', baseRem: 2.9,
       });
       if (doc && doc.segments.some(s => s.en)) {
         list.push({
           id: 'en', label: 'Translated English', short: 'English',
-          desc: 'Natural English translation', group: 'study', baseRem: 2.15,
+          tip: 'Natural English translation', group: 'study', baseRem: 2.15,
         });
       }
     }
@@ -1520,7 +1580,7 @@ APP_JS = r"""(() => {
         trackId: trk.id,
         label: trk.label,
         short: trk.short,
-        desc: '',
+        tip: '',
         group: 'custom',
         trackType: trk.type,
         color: trk.color,
@@ -1532,22 +1592,22 @@ APP_JS = r"""(() => {
     // Built-in analytical & voice rows when annotations or prosody are present
     if (hasProsody) {
       list.push({
-        id: 'tone', label: 'Voice pitch & volume wave (separate row)', short: 'Voice wave',
-        desc: 'Shows voice height and loudness on its own row',
+        id: 'tone', label: 'Tone wave', short: 'Tone wave',
+        tip: 'Voice pitch and loudness curve on its own row',
         group: 'analysis', baseRem: 2.55,
       });
     }
     if (seedAnnotations.length || (annState.added && annState.added.length)) {
       list.push({
-        id: 'analysis', label: 'Interaction & language notes', short: 'Notes',
-        desc: 'Communication patterns and explanations',
+        id: 'analysis', label: 'Notes', short: 'Notes',
+        tip: 'Interaction and language notes',
         group: 'analysis', baseRem: 1.95,
       });
     }
     if (hasProsody) {
       list.push({
-        id: 'delivery', label: 'Voice speed & pitch numbers', short: 'Voice stats',
-        desc: 'Exact pitch, volume, and speaking pace numbers',
+        id: 'delivery', label: 'Voice stats', short: 'Voice stats',
+        tip: 'Pitch, loudness, and speed numbers',
         group: 'analysis', baseRem: 1.85,
       });
     }
@@ -1560,14 +1620,14 @@ APP_JS = r"""(() => {
   function combinableBgLayers(spk) {
     const out = [];
     if (hasProsody) {
-      out.push({id: 'tone', label: 'Voice pitch & volume curve', short: 'Voice curve'});
-      out.push({id: 'badges', label: 'Emphasis labels (loud, high, fast…)', short: 'Emphasis labels'});
+      out.push({id: 'tone', label: 'Tone wave', short: 'Tone wave'});
+      out.push({id: 'badges', label: 'Emphasis labels', short: 'Labels'});
     }
     if (spk && (model?.pulsesBySpeaker?.get(spk) || []).length) {
-      out.push({id: 'pulses', label: 'Short vocal reactions & backchannels', short: 'Vocal reactions'});
+      out.push({id: 'pulses', label: 'Vocal reactions', short: 'Reactions'});
     }
     if (seedAnnotations.length || (annState.added && annState.added.length)) {
-      out.push({id: 'analysis', label: 'Interaction note highlights', short: 'Note highlights'});
+      out.push({id: 'analysis', label: 'Note highlights', short: 'Notes'});
     }
     for (const trk of CUSTOM_TRACKS) {
       out.push({id: 'track:' + trk.id, label: trk.label, short: trk.short});
@@ -1791,6 +1851,53 @@ APP_JS = r"""(() => {
     if (a === '21:9') return 21 / 9;
     return 16 / 9;
   }
+  function applyGutterWidth() {
+    const ls = document.getElementById('lanes-stage');
+    if (!ls) return;
+    if (stageCfg.gutterPx > 0) {
+      ls.style.setProperty('--lane-gutter', clampNum(stageCfg.gutterPx, 120, 380, 220) + 'px');
+    } else {
+      ls.style.removeProperty('--lane-gutter');
+    }
+  }
+  function syncRowsWidth() {
+    const lanes = document.getElementById('speaker-lanes');
+    const box = document.getElementById('video-box');
+    if (!lanes) return;
+    const fs = isPlayerFullscreen();
+    const isBeside = fs
+      ? (stageCfg.fsDock === 'left' || stageCfg.fsDock === 'right')
+      : ((stageCfg.rowsSide === 'left' || stageCfg.rowsSide === 'right') && window.innerWidth >= 1040);
+
+    if (isBeside || !anyDockedSpeakers()) {
+      lanes.style.width = '';
+      lanes.style.marginLeft = '';
+      lanes.style.marginRight = '';
+      return;
+    }
+    const mode = stageCfg.rowsWidthMode || 'full';
+    if (mode === 'video' && box && lanes.parentElement) {
+      const boxRect = box.getBoundingClientRect();
+      const hostRect = lanes.parentElement.getBoundingClientRect();
+      if (boxRect.width > 0 && hostRect.width > 0) {
+        const w = Math.min(hostRect.width, Math.max(460, Math.round(boxRect.width)));
+        const off = Math.max(0, Math.min(hostRect.width - w, Math.round(boxRect.left - hostRect.left)));
+        lanes.style.width = w + 'px';
+        lanes.style.marginLeft = off + 'px';
+        lanes.style.marginRight = 'auto';
+        return;
+      }
+    } else if (mode === 'custom') {
+      const pct = clampNum(stageCfg.rowsWidthPct, 40, 100, 75);
+      lanes.style.width = pct + '%';
+      lanes.style.marginLeft = stageCfg.rowsAlign === 'left' ? '0' : 'auto';
+      lanes.style.marginRight = stageCfg.rowsAlign === 'right' ? '0' : 'auto';
+      return;
+    }
+    lanes.style.width = '';
+    lanes.style.marginLeft = '';
+    lanes.style.marginRight = '';
+  }
   function fitVideoBox() {
     const area = document.getElementById('stage-video-area');
     const box = document.getElementById('video-box');
@@ -1799,19 +1906,25 @@ APP_JS = r"""(() => {
     const ah = area.clientHeight || area.getBoundingClientRect().height;
     if (aw <= 0 || ah <= 0) return;
     const ar = parseAspect(stageCfg.videoAspect);
-    const scale = clampNum(stageCfg.videoScale, 0.4, 1.0, 1.0);
+    const keepMatte = isPlayerFullscreen() || anyFloatingSpeakers();
+    const scale = keepMatte ? clampNum(stageCfg.videoScale, 0.4, 1.0, 1.0) : 1.0;
     let vw = aw * scale;
     let vh = vw / ar;
     if (vh > ah * scale) {
       vh = ah * scale;
       vw = vh * ar;
     }
-    box.style.width = Math.max(160, Math.floor(vw)) + 'px';
-    box.style.height = Math.max(90, Math.floor(vh)) + 'px';
+    const wPx = Math.max(160, Math.floor(vw));
+    const hPx = Math.max(90, Math.floor(vh));
+    box.style.width = wPx + 'px';
+    box.style.height = hPx + 'px';
     const ax = {left: 'flex-start', center: 'center', right: 'flex-end'};
     const ay = {top: 'flex-start', center: 'center', bottom: 'flex-end'};
     area.style.justifyContent = ax[stageCfg.videoAlignX] || 'center';
     area.style.alignItems = ay[stageCfg.videoAlignY] || 'center';
+    const pxEl = document.getElementById('lay-vid-px');
+    if (pxEl) pxEl.textContent = Math.round(stageCfg.videoScale * 100) + '% · ' + wPx + '×' + hPx;
+    syncRowsWidth();
   }
 
   function applyHandlesMode() {
@@ -1851,11 +1964,16 @@ APP_JS = r"""(() => {
     const hud = document.getElementById('fs-corner-hud');
     if (!pw || !stageDock || !vizStage || !speakerLanes) return;
 
+    const isSideDock = fs && (stageCfg.fsDock === 'left' || stageCfg.fsDock === 'right');
     pw.classList.toggle('dock-top', fs && stageCfg.fsDock === 'top');
+    pw.classList.toggle('dock-left', fs && stageCfg.fsDock === 'left');
+    pw.classList.toggle('dock-right', fs && stageCfg.fsDock === 'right');
     if (fs) {
       if (stageCfg.fsDock === 'off') {
         if (speakerLanes.parentElement !== vizStage) vizStage.appendChild(speakerLanes);
         stageDock.hidden = true;
+        stageDock.style.height = '';
+        stageDock.style.width = '';
         if (splitter) splitter.hidden = true;
         if (hud) hud.hidden = false;
       } else {
@@ -1863,16 +1981,23 @@ APP_JS = r"""(() => {
         stageDock.hidden = false;
         if (splitter) splitter.hidden = false;
         if (hud) hud.hidden = true;
-        if (stageCfg.fsDockH > 0) {
-          stageDock.style.height = Math.min(Math.round(window.innerHeight * 0.65), Math.max(88, stageCfg.fsDockH)) + 'px';
-        } else {
+        if (isSideDock) {
           stageDock.style.height = '';
+          stageDock.style.width = stageCfg.fsDockH > 0
+            ? Math.min(Math.round(window.innerWidth * 0.58), Math.max(260, stageCfg.fsDockH)) + 'px'
+            : '';
+        } else {
+          stageDock.style.width = '';
+          stageDock.style.height = stageCfg.fsDockH > 0
+            ? Math.min(Math.round(window.innerHeight * 0.65), Math.max(88, stageCfg.fsDockH)) + 'px'
+            : '';
         }
       }
     } else {
       if (speakerLanes.parentElement !== vizStage) vizStage.appendChild(speakerLanes);
       stageDock.hidden = true;
       stageDock.style.height = '';
+      stageDock.style.width = '';
       if (splitter) splitter.hidden = true;
       if (hud) hud.hidden = true;
     }
@@ -2072,6 +2197,47 @@ APP_JS = r"""(() => {
     return {x, y};
   }
 
+  function wirePopoverDragging(el, onMove) {
+    if (!el) return;
+    let pDrag = null;
+    el.addEventListener('pointerdown', ev => {
+      if (ev.button !== 0 || ev.target.closest('button, input, select')) return;
+      const head = ev.target.closest('.ctx-head');
+      if (!head) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const r = el.getBoundingClientRect();
+      pDrag = {startX: ev.clientX, startY: ev.clientY, origX: r.left, origY: r.top, moved: false};
+      el.classList.add('is-dragging-pop');
+      document.body.classList.add('is-dragging-layout');
+      try { head.setPointerCapture(ev.pointerId); } catch {}
+    });
+    window.addEventListener('pointermove', ev => {
+      if (!pDrag) return;
+      const dx = ev.clientX - pDrag.startX;
+      const dy = ev.clientY - pDrag.startY;
+      if (!pDrag.moved && (Math.abs(dx) >= 3 || Math.abs(dy) >= 3)) pDrag.moved = true;
+      const mw = el.offsetWidth || 320;
+      const mh = el.offsetHeight || 260;
+      const nx = Math.max(8, Math.min(window.innerWidth - mw - 8, Math.round(pDrag.origX + dx)));
+      const ny = Math.max(8, Math.min(window.innerHeight - mh - 8, Math.round(pDrag.origY + dy)));
+      el.style.left = nx + 'px';
+      el.style.top = ny + 'px';
+      el.dataset.anchorX = String(nx);
+      el.dataset.anchorY = String(ny);
+      if (onMove) onMove(nx, ny);
+    });
+    const done = () => {
+      if (!pDrag) return;
+      if (pDrag.moved) suppressDocClickUntil = performance.now() + 180;
+      pDrag = null;
+      el.classList.remove('is-dragging-pop');
+      document.body.classList.remove('is-dragging-layout');
+    };
+    window.addEventListener('pointerup', done);
+    window.addEventListener('pointercancel', done);
+  }
+
   function buildSpeakerTabsHtml(activeTab) {
     return '<div class="ctx-tabs">'
       + speakerOrder.map(s => {
@@ -2081,13 +2247,13 @@ APP_JS = r"""(() => {
           + avatarHtml(s, 'av-xs') + '<span style="color:' + c.fg + '">' + html(spkDisplay(s)) + '</span></button>';
       }).join('')
       + '<button type="button" class="ctx-tab' + (activeTab === '__all__' ? ' is-on' : '')
-      + '" data-tab-spk="__all__">All Speakers</button></div>';
+      + '" data-tab-spk="__all__">All</button></div>';
   }
   function moreOpenAttr(key) {
     return openMoreSections.has(key) ? ' open' : '';
   }
 
-  // All-Speakers overview: spacious, plain-English checklist
+  // All-Speakers overview: clean, direct English checklist
   function renderAllSpeakersPopover(anchorX, anchorY) {
     const pop = document.getElementById('cfg-popover');
     if (!pop || !model) return;
@@ -2096,22 +2262,20 @@ APP_JS = r"""(() => {
     const visSpks = speakerOrder.filter(s => speakerConfigs[s]?.visible);
     const targets = visSpks.length ? visSpks : speakerOrder;
 
-    let out = '<div class="ctx-head"><span>Rows &amp; Speakers</span>'
+    let out = '<div class="ctx-head" title="Drag to move"><span>Rows &amp; Speakers</span>'
       + '<button type="button" class="ctx-head-close" data-pop-close="1">×</button></div>'
       + buildSpeakerTabsHtml('__all__');
 
-    out += '<div class="ctx-sec">Show / Hide Rows for All Speakers</div>';
+    out += '<div class="ctx-sec">Rows (all speakers)</div>';
     for (const st of AVAILABLE_STREAMS) {
       const allHave = targets.length > 0 && targets.every(s => speakerHasKind(speakerConfigs[s], st.id));
-      out += '<label class="ctx-check-row">'
+      out += '<label class="ctx-check-row"' + (st.tip ? ' title="' + html(st.tip) + '"' : '') + '>'
         + '<input type="checkbox"' + (allHave ? ' checked' : '') + ' data-all-row="' + html(st.id) + '">'
-        + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(st.label) + '</span>'
-        + (st.desc ? '<span class="ctx-sub">' + html(st.desc) + '</span>' : '')
-        + '</span></label>';
+        + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(st.label) + '</span></span></label>';
     }
 
     out += '<details class="ctx-more" data-more-key="all-speakers"' + moreOpenAttr('all-speakers') + '>'
-      + '<summary>Speakers order &amp; placement</summary><div class="ctx-more-body">';
+      + '<summary>Speakers</summary><div class="ctx-more-body">';
     speakerOrder.forEach((spk, i) => {
       const sc = speakerConfigs[spk];
       const c = model.colorOf(spk);
@@ -2120,16 +2284,16 @@ APP_JS = r"""(() => {
         + '<span style="display:inline-flex;align-items:center;gap:.4rem;font-weight:700;color:' + c.fg + '">'
         + avatarHtml(spk, 'av-xs') + html(name) + '</span>'
         + '<span class="ctx-opt-btns">'
-        + '<button type="button" class="rc-mini-btn" data-sc="order-up" data-spk="' + html(spk) + '" data-stay="all"' + (i <= 0 ? ' disabled' : '') + ' title="Move speaker up">↑</button>'
-        + '<button type="button" class="rc-mini-btn" data-sc="order-dn" data-spk="' + html(spk) + '" data-stay="all"' + (i >= speakerOrder.length - 1 ? ' disabled' : '') + ' title="Move speaker down">↓</button>'
+        + '<button type="button" class="rc-mini-btn" data-sc="order-up" data-spk="' + html(spk) + '" data-stay="all"' + (i <= 0 ? ' disabled' : '') + ' title="Move up">↑</button>'
+        + '<button type="button" class="rc-mini-btn" data-sc="order-dn" data-spk="' + html(spk) + '" data-stay="all"' + (i >= speakerOrder.length - 1 ? ' disabled' : '') + ' title="Move down">↓</button>'
         + '<button type="button" class="ctx-chip-btn' + (sc.visible ? ' is-on' : ' is-off') + '" data-all-act="vis" data-spk="' + html(spk) + '">'
-        + (sc.visible ? 'Shown' : 'Hidden') + '</button>'
+        + (sc.visible ? 'On' : 'Off') + '</button>'
         + '<button type="button" class="ctx-chip-btn' + (sc.placement === 'float' ? ' is-on' : '') + '" data-all-act="float" data-spk="' + html(spk) + '">'
-        + (sc.placement === 'float' ? 'Floating' : 'Below') + '</button>'
+        + (sc.placement === 'float' ? 'Float' : 'Dock') + '</button>'
         + '</span></div>';
     });
-    out += '<div class="ctx-inline-bar" style="padding-top:.45rem">'
-      + '<button type="button" class="ctx-chip-btn" data-all-act="reset-all">Reset all speakers</button>'
+    out += '<div class="ctx-inline-bar" style="padding-top:.4rem">'
+      + '<button type="button" class="ctx-chip-btn" data-all-act="reset-all">Reset all</button>'
       + '</div></div></details>';
 
     pop.innerHTML = out;
@@ -2138,7 +2302,7 @@ APP_JS = r"""(() => {
     positionFixedPopover(pop, anchorX, anchorY);
   }
 
-  // Per-speaker settings: spacious show/hide checklist + collapsible overlays & size options
+  // Per-speaker settings: clean checklist, zero verbose subtitles
   function renderSpeakerConfigPopover(spk, anchorX, anchorY) {
     const pop = document.getElementById('cfg-popover');
     const cfg = speakerConfigs[spk];
@@ -2151,47 +2315,41 @@ APP_JS = r"""(() => {
     const isFloat = cfg.placement === 'float';
     const bgOpts = combinableBgLayers(spk);
 
-    let out = '<div class="ctx-head">'
+    let out = '<div class="ctx-head" title="Drag to move">'
       + avatarHtml(spk, 'av-xs')
-      + '<span style="color:' + c.fg + '">' + html(name) + ' — Rows &amp; Settings</span>'
+      + '<span style="color:' + c.fg + '">' + html(name) + '</span>'
       + '<button type="button" class="ctx-head-close" data-pop-close="1">×</button></div>'
       + buildSpeakerTabsHtml(spk);
 
-    // 1) Active rows first (in current order, with simple ↑/↓), then unchecked rows below
-    out += '<div class="ctx-sec">Show / Hide Rows for ' + html(name) + '</div>';
+    out += '<div class="ctx-sec">Rows</div>';
     const shownKinds = new Set(cfg.rows.map(r => r.kind));
     cfg.rows.forEach((row, ri) => {
       const st = STREAM_MAP.get(row.kind);
       const lbl = st ? st.label : row.kind;
-      const desc = st ? st.desc : '';
-      out += '<div class="ctx-check-row">'
-        + '<label style="display:flex;align-items:flex-start;gap:.68rem;flex:1 1 auto;min-width:0;cursor:pointer">'
+      const tip = st && st.tip ? ' title="' + html(st.tip) + '"' : '';
+      out += '<div class="ctx-check-row"' + tip + '>'
+        + '<label style="display:flex;align-items:center;gap:.65rem;flex:1 1 auto;min-width:0;cursor:pointer">'
         + '<input type="checkbox" checked data-sc-row="' + html(row.kind) + '" data-spk="' + html(spk) + '">'
-        + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(lbl) + '</span>'
-        + (desc ? '<span class="ctx-sub">' + html(desc) + '</span>' : '')
-        + '</span></label>'
+        + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(lbl) + '</span></span></label>'
         + (cfg.rows.length > 1
           ? '<span class="ctx-check-actions">'
-            + '<button type="button" class="rc-mini-btn" data-rc="up" data-spk="' + html(spk) + '" data-ri="' + ri + '"' + (ri <= 0 ? ' disabled' : '') + ' title="Move row up">↑</button>'
-            + '<button type="button" class="rc-mini-btn" data-rc="dn" data-spk="' + html(spk) + '" data-ri="' + ri + '"' + (ri >= cfg.rows.length - 1 ? ' disabled' : '') + ' title="Move row down">↓</button>'
+            + '<button type="button" class="rc-mini-btn" data-rc="up" data-spk="' + html(spk) + '" data-ri="' + ri + '"' + (ri <= 0 ? ' disabled' : '') + ' title="Move up">↑</button>'
+            + '<button type="button" class="rc-mini-btn" data-rc="dn" data-spk="' + html(spk) + '" data-ri="' + ri + '"' + (ri >= cfg.rows.length - 1 ? ' disabled' : '') + ' title="Move down">↓</button>'
             + '</span>'
           : '')
         + '</div>';
     });
     for (const st of AVAILABLE_STREAMS) {
       if (shownKinds.has(st.id)) continue;
-      out += '<label class="ctx-check-row">'
+      out += '<label class="ctx-check-row"' + (st.tip ? ' title="' + html(st.tip) + '"' : '') + '>'
         + '<input type="checkbox" data-sc-row="' + html(st.id) + '" data-spk="' + html(spk) + '">'
-        + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(st.label) + '</span>'
-        + (st.desc ? '<span class="ctx-sub">' + html(st.desc) + '</span>' : '')
-        + '</span></label>';
+        + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(st.label) + '</span></span></label>';
     }
 
-    // 2) Placement & main size control
     out += '<div class="ctx-sep"></div>'
       + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Placement</span><span class="ctx-opt-btns">'
-      + '<button type="button" class="ctx-chip-btn' + (!isFloat ? ' is-on' : '') + '" data-sc="place" data-spk="' + html(spk) + '" data-val="dock">Below video</button>'
-      + '<button type="button" class="ctx-chip-btn' + (isFloat ? ' is-on' : '') + '" data-sc="place" data-spk="' + html(spk) + '" data-val="float">Floating card</button>'
+      + '<button type="button" class="ctx-chip-btn' + (!isFloat ? ' is-on' : '') + '" data-sc="place" data-spk="' + html(spk) + '" data-val="dock">Docked</button>'
+      + '<button type="button" class="ctx-chip-btn' + (isFloat ? ' is-on' : '') + '" data-sc="place" data-spk="' + html(spk) + '" data-val="float">Floating</button>'
       + '</span></div>';
 
     if (isFloat) {
@@ -2207,10 +2365,9 @@ APP_JS = r"""(() => {
         + '<span class="ctx-meta">' + Math.round(cfg.dockScale * 100) + '%</span></div>';
     }
 
-    // 3) Collapsible overlays behind rows (tone wave, emphasis labels, note highlights)
     if (bgOpts.length && cfg.rows.length) {
       out += '<details class="ctx-more" data-more-key="spk-bg"' + moreOpenAttr('spk-bg') + '>'
-        + '<summary>Overlays behind rows (voice curve, emphasis labels…)</summary><div class="ctx-more-body">';
+        + '<summary>Behind rows</summary><div class="ctx-more-body">';
       cfg.rows.forEach((row, ri) => {
         const availBgs = bgOpts.filter(b => b.id !== row.kind);
         if (!availBgs.length) return;
@@ -2227,28 +2384,27 @@ APP_JS = r"""(() => {
       out += '</div></details>';
     }
 
-    // 4) Collapsible secondary speaker options
     out += '<details class="ctx-more" data-more-key="spk-more"' + moreOpenAttr('spk-more') + '>'
-      + '<summary>More options for ' + html(name) + '</summary><div class="ctx-more-body">'
+      + '<summary>More</summary><div class="ctx-more-body">'
       + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Speaker order</span><span class="ctx-opt-btns">'
-      + '<button type="button" class="ctx-chip-btn" data-sc="order-up" data-spk="' + html(spk) + '"' + (idx <= 0 ? ' disabled' : '') + '>↑ Move up</button>'
-      + '<button type="button" class="ctx-chip-btn" data-sc="order-dn" data-spk="' + html(spk) + '"' + (idx >= speakerOrder.length - 1 ? ' disabled' : '') + '>↓ Move down</button>'
+      + '<button type="button" class="ctx-chip-btn" data-sc="order-up" data-spk="' + html(spk) + '"' + (idx <= 0 ? ' disabled' : '') + '>↑ Up</button>'
+      + '<button type="button" class="ctx-chip-btn" data-sc="order-dn" data-spk="' + html(spk) + '"' + (idx >= speakerOrder.length - 1 ? ' disabled' : '') + '>↓ Down</button>'
       + '</span></div>';
 
     if (isFloat) {
-      out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Background</span>'
+      out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Opacity</span>'
         + '<input type="range" min="45" max="98" step="2" value="' + Math.round(cfg.alpha * 100) + '" data-sc-rng="alpha" data-spk="' + html(spk) + '">'
         + '<span class="ctx-meta">' + Math.round(cfg.alpha * 100) + '%</span></div>'
         + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Timer bar</span><span class="ctx-opt-btns">'
-        + [['inherit', 'Auto'], ['bottom', 'Bottom'], ['top', 'Top'], ['hidden', 'Hidden']].map(([v, lbl]) =>
+        + [['inherit', 'Auto'], ['bottom', 'Bottom'], ['top', 'Top'], ['hidden', 'Off']].map(([v, lbl]) =>
           '<button type="button" class="ctx-chip-btn' + (cfg.timerPos === v ? ' is-on' : '') + '" data-sc="timerPos" data-spk="' + html(spk) + '" data-val="' + v + '">' + lbl + '</button>'
         ).join('') + '</span></div>';
     } else {
-      out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Row width</span>'
+      out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Speaker width</span>'
         + '<input type="range" min="35" max="100" step="5" value="' + Math.round(cfg.dockWidth) + '" data-sc-rng="dockWidth" data-spk="' + html(spk) + '">'
         + '<span class="ctx-meta">' + Math.round(cfg.dockWidth) + '%</span></div>';
       if (cfg.dockWidth < 100) {
-        out += '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Horizontal align</span><span class="ctx-opt-btns">'
+        out += '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Align</span><span class="ctx-opt-btns">'
           + [['left', 'Left'], ['center', 'Center'], ['right', 'Right']].map(([a, lbl]) =>
             '<button type="button" class="ctx-chip-btn' + (cfg.dockAlign === a ? ' is-on' : '') + '" data-sc="dockAlign" data-spk="' + html(spk) + '" data-val="' + a + '">' + lbl + '</button>'
           ).join('') + '</span></div>';
@@ -2257,10 +2413,10 @@ APP_JS = r"""(() => {
 
     out += '<label class="ctx-check-row">'
       + '<input type="checkbox"' + (cfg.showLabel ? ' checked' : '') + ' data-sc-flag="showLabel" data-spk="' + html(spk) + '">'
-      + '<span class="ctx-check-txt"><span class="ctx-check-main">Show speaker name &amp; photo column</span></span></label>'
-      + '<div class="ctx-inline-bar" style="padding-top:.4rem">'
-      + '<button type="button" class="ctx-chip-btn" data-sc="reset-spk" data-spk="' + html(spk) + '">Reset ' + html(name) + '</button>'
-      + '<button type="button" class="ctx-chip-btn" style="color:#fca5a5" data-sc="hide-spk" data-spk="' + html(spk) + '">Hide speaker</button>'
+      + '<span class="ctx-check-txt"><span class="ctx-check-main">Show name column</span></span></label>'
+      + '<div class="ctx-inline-bar" style="padding-top:.35rem">'
+      + '<button type="button" class="ctx-chip-btn" data-sc="reset-spk" data-spk="' + html(spk) + '">Reset</button>'
+      + '<button type="button" class="ctx-chip-btn" style="color:#fca5a5" data-sc="hide-spk" data-spk="' + html(spk) + '">Hide</button>'
       + '</div></div></details>';
 
     pop.innerHTML = out;
@@ -2269,61 +2425,94 @@ APP_JS = r"""(() => {
     positionFixedPopover(pop, anchorX, anchorY);
   }
 
-  // Screen & Video Layout Popover (clean primary controls + collapsible advanced details)
+  // Layout modal: draggable, clear Rows position (Below/Left/Right/Float), Match-video width, and live video size
   function renderLayoutPopover(anchorX, anchorY) {
     const pop = document.getElementById('cfg-popover');
     if (!pop || !model) return;
     closeStreamMenu();
     openPopoverKind = 'layout';
     const fs = isPlayerFullscreen();
+    const allFloat = anyFloatingSpeakers() && !anyDockedSpeakers();
+    const side = allFloat ? 'float' : (stageCfg.rowsSide || 'below');
+    const wMode = stageCfg.rowsWidthMode || 'full';
+    const box = document.getElementById('video-box');
+    const br = box ? box.getBoundingClientRect() : null;
+    const vidPx = br && br.width > 0 ? (' · ' + Math.round(br.width) + '×' + Math.round(br.height)) : '';
+    const gEl = document.getElementById('lanes-gutter');
+    const curGutter = stageCfg.gutterPx > 0 ? stageCfg.gutterPx : (gEl ? Math.round(gEl.getBoundingClientRect().width) : 220);
 
-    let out = '<div class="ctx-head"><span>Screen &amp; Video Layout</span>'
+    let out = '<div class="ctx-head" title="Drag to move"><span>Layout</span>'
       + '<button type="button" class="ctx-head-close" data-pop-close="1">×</button></div>';
 
-    out += '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Page layout</span><span class="ctx-opt-btns">'
-      + '<button type="button" class="ctx-chip-btn' + (splitView ? ' is-on' : '') + '" data-lay="split" data-val="true">Side-by-side</button>'
-      + '<button type="button" class="ctx-chip-btn' + (!splitView ? ' is-on' : '') + '" data-lay="split" data-val="false">Full width</button>'
-      + '</span></div>'
-      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Speaker rows</span><span class="ctx-opt-btns">'
-      + '<button type="button" class="ctx-chip-btn' + (!anyFloatingSpeakers() ? ' is-on' : '') + '" data-lay="all-dock">Below video</button>'
-      + '<button type="button" class="ctx-chip-btn' + (anyFloatingSpeakers() && !anyDockedSpeakers() ? ' is-on' : '') + '" data-lay="all-float">Floating</button>'
-      + '<button type="button" class="ctx-chip-btn" data-lay="matte-float" title="Shrink video to the top and float speakers in the dark space below">Video top + Float</button>'
-      + '</span></div>'
-      + '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Video size</span>'
+    out += '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Rows position</span><span class="ctx-opt-btns">'
+      + [['below', 'Below'], ['left', 'Left'], ['right', 'Right'], ['float', 'Float']].map(([v, lbl]) =>
+        '<button type="button" class="ctx-chip-btn' + (side === v ? ' is-on' : '') + '" data-lay="rowsSide" data-val="' + v + '">' + lbl + '</button>'
+      ).join('') + '</span></div>';
+
+    if (side === 'below') {
+      out += '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Rows width</span><span class="ctx-opt-btns">'
+        + [['video', 'Match video'], ['full', 'Full'], ['custom', 'Custom']].map(([v, lbl]) =>
+          '<button type="button" class="ctx-chip-btn' + (wMode === v ? ' is-on' : '') + '" data-lay="rowsWidthMode" data-val="' + v + '">' + lbl + '</button>'
+        ).join('') + '</span></div>';
+      if (wMode === 'custom') {
+        out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Width</span>'
+          + '<input type="range" min="40" max="100" step="2" value="' + Math.round(stageCfg.rowsWidthPct || 75) + '" data-lay-rng="rowsWidthPct">'
+          + '<span class="ctx-meta">' + Math.round(stageCfg.rowsWidthPct || 75) + '%</span></div>'
+          + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Rows align</span><span class="ctx-opt-btns">'
+          + [['left', 'Left'], ['center', 'Center'], ['right', 'Right']].map(([v, lbl]) =>
+            '<button type="button" class="ctx-chip-btn' + (stageCfg.rowsAlign === v ? ' is-on' : '') + '" data-lay="rowsAlign" data-val="' + v + '">' + lbl + '</button>'
+          ).join('') + '</span></div>';
+      }
+      out += '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Transcript</span><span class="ctx-opt-btns">'
+        + '<button type="button" class="ctx-chip-btn' + (splitView ? ' is-on' : '') + '" data-lay="split" data-val="true">Beside video</button>'
+        + '<button type="button" class="ctx-chip-btn' + (!splitView ? ' is-on' : '') + '" data-lay="split" data-val="false">Below rows</button>'
+        + '</span></div>';
+    } else if (side === 'left' || side === 'right') {
+      out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Side width</span>'
+        + '<input type="range" min="25" max="55" step="1" value="' + Math.round(stageCfg.rowsSidePct || 40) + '" data-lay-rng="rowsSidePct">'
+        + '<span class="ctx-meta">' + Math.round(stageCfg.rowsSidePct || 40) + '%</span></div>';
+    }
+
+    out += '<div class="ctx-slider-row" title="Fits above the rows at exact aspect ratio; drag the bottom edge of the video to change stage height"><span class="ctx-inline-lbl">Video size</span>'
       + '<input type="range" min="40" max="100" step="2" value="' + Math.round(stageCfg.videoScale * 100) + '" data-lay-rng="videoScale">'
-      + '<span class="ctx-meta">' + Math.round(stageCfg.videoScale * 100) + '%</span></div>'
+      + '<span class="ctx-meta" id="lay-vid-px">' + Math.round(stageCfg.videoScale * 100) + '%' + vidPx + '</span></div>'
       + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Timer bar</span><span class="ctx-opt-btns">'
-      + [['bottom', 'Bottom'], ['top', 'Top'], ['hidden', 'Hidden']].map(([v, lbl]) =>
+      + [['bottom', 'Bottom'], ['top', 'Top'], ['hidden', 'Off']].map(([v, lbl]) =>
         '<button type="button" class="ctx-chip-btn' + (stageCfg.timerPos === v ? ' is-on' : '') + '" data-lay="timerPos" data-val="' + v + '">' + lbl + '</button>'
       ).join('') + '</span></div>';
 
     out += '<details class="ctx-more" data-more-key="layout-adv"' + moreOpenAttr('layout-adv') + '>'
-      + '<summary>Alignment, fullscreen &amp; drag handles</summary><div class="ctx-more-body">'
-      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Horizontal</span><span class="ctx-opt-btns">'
+      + '<summary>More</summary><div class="ctx-more-body">'
+      + '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Name width</span>'
+      + '<input type="range" min="120" max="380" step="5" value="' + Math.round(curGutter || 220) + '" data-lay-rng="gutterPx">'
+      + '<span class="ctx-meta">' + (stageCfg.gutterPx > 0 ? stageCfg.gutterPx + 'px' : 'Auto') + '</span></div>'
+      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Video align X</span><span class="ctx-opt-btns">'
       + [['left', 'Left'], ['center', 'Center'], ['right', 'Right']].map(([v, lbl]) =>
         '<button type="button" class="ctx-chip-btn' + (stageCfg.videoAlignX === v ? ' is-on' : '') + '" data-lay="videoAlignX" data-val="' + v + '">' + lbl + '</button>'
       ).join('') + '</span></div>'
-      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Vertical</span><span class="ctx-opt-btns">'
+      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Video align Y</span><span class="ctx-opt-btns">'
       + [['top', 'Top'], ['center', 'Center'], ['bottom', 'Bottom']].map(([v, lbl]) =>
         '<button type="button" class="ctx-chip-btn' + (stageCfg.videoAlignY === v ? ' is-on' : '') + '" data-lay="videoAlignY" data-val="' + v + '">' + lbl + '</button>'
       ).join('') + '</span></div>'
-      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Video shape</span><span class="ctx-opt-btns">'
+      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Aspect</span><span class="ctx-opt-btns">'
       + ['16:9', '4:3', '21:9'].map(v =>
         '<button type="button" class="ctx-chip-btn' + (stageCfg.videoAspect === v ? ' is-on' : '') + '" data-lay="videoAspect" data-val="' + v + '">' + v + '</button>'
       ).join('') + '</span></div>'
-      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Fullscreen rows</span><span class="ctx-opt-btns">'
-      + [['bottom', 'Below'], ['top', 'Above'], ['off', 'Float only']].map(([v, lbl]) =>
+      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Fullscreen</span><span class="ctx-opt-btns">'
+      + [['bottom', 'Below'], ['left', 'Left'], ['right', 'Right'], ['top', 'Top'], ['off', 'Float']].map(([v, lbl]) =>
         '<button type="button" class="ctx-chip-btn' + (stageCfg.fsDock === v ? ' is-on' : '') + '" data-lay="fsDock" data-val="' + v + '">' + lbl + '</button>'
       ).join('') + '</span></div>'
-      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Move handles</span><span class="ctx-opt-btns">'
-      + [['hover', 'On hover'], ['show', 'Always'], ['hidden', 'Locked']].map(([v, lbl]) =>
+      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Handles</span><span class="ctx-opt-btns">'
+      + [['hover', 'Hover'], ['show', 'Show'], ['hidden', 'Locked']].map(([v, lbl]) =>
         '<button type="button" class="ctx-chip-btn' + (stageCfg.handlesMode === v ? ' is-on' : '') + '" data-lay="handlesMode" data-val="' + v + '">' + lbl + '</button>'
       ).join('') + '</span></div>'
-      + '</div></details>';
+      + '<div class="ctx-inline-bar" style="padding-top:.25rem">'
+      + '<button type="button" class="ctx-chip-btn" data-lay="matte-float">Video top + Float below</button>'
+      + '</div></div></details>';
 
     out += '<div class="ctx-sep"></div><div class="ctx-inline-bar">'
-      + '<button type="button" class="ctx-chip-btn" data-lay="toggle-fs">' + (fs ? 'Exit Fullscreen (F)' : 'Enter Fullscreen (F)') + '</button>'
-      + '<button type="button" class="ctx-chip-btn" data-lay="open-scroll">Scroll &amp; Jump…</button>'
+      + '<button type="button" class="ctx-chip-btn" data-lay="toggle-fs">' + (fs ? 'Exit Fullscreen (F)' : 'Fullscreen (F)') + '</button>'
+      + '<button type="button" class="ctx-chip-btn" data-lay="open-scroll">Scroll…</button>'
       + '<button type="button" class="ctx-chip-btn" data-lay="reset-layout">Reset</button>'
       + '</div>';
 
@@ -2333,7 +2522,7 @@ APP_JS = r"""(() => {
     positionFixedPopover(pop, anchorX, anchorY);
   }
 
-  // Timeline Scroll & Predictable Jump Popover
+  // Scroll & Focus Spot Popover (draggable, direct, concise)
   function renderScrollPopover(anchorX, anchorY) {
     const pop = document.getElementById('cfg-popover');
     if (!pop) return;
@@ -2342,14 +2531,14 @@ APP_JS = r"""(() => {
     const sc = scrollCfg;
     const isSmooth = sc.mode === 'smooth';
 
-    let out = '<div class="ctx-head"><span>Timeline Scrolling</span>'
+    let out = '<div class="ctx-head" title="Drag to move"><span>Scroll</span>'
       + '<button type="button" class="ctx-head-close" data-pop-close="1">×</button></div>';
 
     out += '<div class="ctx-mode-list">'
       + [
-          ['page-slide', 'Page turn (smooth glide)', 'Words stay still to read, then glide gently when playback reaches the gold line.'],
-          ['smooth', 'Continuous scroll (no jump)', 'Words move smoothly left while the red playhead stays in one spot.'],
-          ['page-snap', 'Page turn (instant)', 'Words stay still to read, then snap immediately at the gold line.'],
+          ['page-slide', 'Page (smooth glide)', 'Still text; glides at the gold line.'],
+          ['smooth', 'Continuous', 'Smooth scroll; red line stays fixed.'],
+          ['page-snap', 'Page (instant)', 'Still text; snaps at the gold line.'],
         ].map(([v, title, desc]) =>
           '<button type="button" class="ctx-mode-card' + (sc.mode === v ? ' is-on' : '') + '" data-scr="mode" data-val="' + v + '">'
           + '<span class="ctx-mode-title">' + (sc.mode === v ? '✓ ' : '') + title + '</span>'
@@ -2360,26 +2549,26 @@ APP_JS = r"""(() => {
     out += '<label class="ctx-check-row">'
       + '<input type="checkbox"' + (sc.showGuide ? ' checked' : '') + ' data-scr-flag="showGuide">'
       + '<span class="ctx-check-txt"><span class="ctx-check-main">'
-      + (isSmooth ? 'Show playhead anchor mark' : 'Show jump line, landing mark &amp; 3-second countdown')
+      + (isSmooth ? 'Show anchor mark' : 'Show jump line &amp; countdown')
       + '</span></span></label>';
 
     const jp = Math.round(sc.jumpAt * 100);
     const lp = Math.round(sc.landAt * 100);
     if (!isSmooth) {
-      out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Jump line</span>'
-        + '<input type="range" min="60" max="95" step="1" value="' + jp + '" data-scr-rng="jumpAt">'
+      out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Jump at</span>'
+        + '<input type="range" min="55" max="95" step="1" value="' + jp + '" data-scr-rng="jumpAt">'
         + '<span class="ctx-meta">' + jp + '%</span></div>'
-        + '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Landing spot</span>'
+        + '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Focus spot</span>'
         + '<input type="range" min="5" max="45" step="1" value="' + lp + '" data-scr-rng="landAt">'
         + '<span class="ctx-meta">' + lp + '%</span></div>';
     } else {
-      out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Playhead spot</span>'
-        + '<input type="range" min="5" max="45" step="1" value="' + lp + '" data-scr-rng="landAt">'
+      out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Focus spot</span>'
+        + '<input type="range" min="5" max="80" step="1" value="' + lp + '" data-scr-rng="landAt">'
         + '<span class="ctx-meta">' + lp + '%</span></div>';
     }
 
     out += '<details class="ctx-more" data-more-key="scroll-adv"' + moreOpenAttr('scroll-adv') + '>'
-      + '<summary>Glide speed &amp; presets</summary><div class="ctx-more-body">';
+      + '<summary>More</summary><div class="ctx-more-body">';
     if (sc.mode === 'page-slide') {
       out += '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Glide speed</span><span class="ctx-opt-btns">'
         + [[180, 'Fast'], [280, 'Gentle'], [420, 'Slow']].map(([v, lbl]) =>
@@ -2391,13 +2580,13 @@ APP_JS = r"""(() => {
         + [75, 85, 92].map(v =>
           '<button type="button" class="ctx-chip-btn' + (Math.abs(jp - v) <= 1 ? ' is-on' : '') + '" data-scr="jumpAt" data-val="' + (v / 100) + '">' + v + '%</button>'
         ).join('') + '</span></div>'
-        + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Landing presets</span><span class="ctx-opt-btns">'
+        + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Focus presets</span><span class="ctx-opt-btns">'
         + [12, 20, 30].map(v =>
           '<button type="button" class="ctx-chip-btn' + (Math.abs(lp - v) <= 1 ? ' is-on' : '') + '" data-scr="landAt" data-val="' + (v / 100) + '">' + v + '%</button>'
         ).join('') + '</span></div>';
     }
-    out += '<div class="ctx-inline-bar" style="padding-top:.35rem">'
-      + '<button type="button" class="ctx-chip-btn" data-scr="reset">Reset to default</button>'
+    out += '<div class="ctx-inline-bar" style="padding-top:.3rem">'
+      + '<button type="button" class="ctx-chip-btn" data-scr="reset">Reset</button>'
       + '</div></div></details>';
 
     pop.innerHTML = out;
@@ -2406,7 +2595,7 @@ APP_JS = r"""(() => {
     positionFixedPopover(pop, anchorX, anchorY);
   }
 
-  // Voice Emphasis Labels popover (plain English, clean disclosure for details)
+  // Emphasis Labels popover (draggable, crisp, direct)
   function renderLabelsPopover(anchorX, anchorY) {
     const pop = document.getElementById('cfg-popover');
     if (!pop) return;
@@ -2414,27 +2603,26 @@ APP_JS = r"""(() => {
     openPopoverKind = 'labels';
     const ml = metaLabels;
 
-    let out = '<div class="ctx-head"><span>Voice Emphasis Labels</span>'
+    let out = '<div class="ctx-head" title="Drag to move"><span>Emphasis Labels</span>'
       + '<button type="button" class="ctx-head-close" data-pop-close="1">×</button></div>';
 
     out += '<label class="ctx-check-row">'
       + '<input type="checkbox"' + (ml.enabled ? ' checked' : '') + ' data-ml-flag="enabled">'
-      + '<span class="ctx-check-txt"><span class="ctx-check-main">Show emphasis labels on speech</span>'
-      + '<span class="ctx-sub">Marks moments that are louder, faster, or higher-pitched than normal</span></span></label>';
+      + '<span class="ctx-check-txt"><span class="ctx-check-main">Show emphasis labels</span></span></label>';
 
-    out += '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Label style</span><span class="ctx-opt-btns">'
-      + [['words', 'Plain words'], ['numeric', 'Numbers'], ['both', 'Both']].map(([v, lbl]) =>
+    out += '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Style</span><span class="ctx-opt-btns">'
+      + [['words', 'Words'], ['numeric', 'Numbers'], ['both', 'Both']].map(([v, lbl]) =>
         '<button type="button" class="ctx-chip-btn' + (ml.format === v ? ' is-on' : '') + '" data-ml="format" data-val="' + v + '">' + lbl + '</button>'
       ).join('') + '</span></div>'
-      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">How often</span><span class="ctx-opt-btns">'
-      + [['strict', 'Major only'], ['normal', 'Normal'], ['all', 'More']].map(([v, lbl]) =>
+      + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Amount</span><span class="ctx-opt-btns">'
+      + [['strict', 'Few'], ['normal', 'Normal'], ['all', 'More']].map(([v, lbl]) =>
         '<button type="button" class="ctx-chip-btn' + (ml.sensitivity === v ? ' is-on' : '') + '" data-ml="sensitivity" data-val="' + v + '">' + lbl + '</button>'
       ).join('') + '</span></div>';
 
     out += '<details class="ctx-more" data-more-key="labels-adv"' + moreOpenAttr('labels-adv') + '>'
-      + '<summary>Choose label types &amp; corner</summary><div class="ctx-more-body">'
+      + '<summary>Types &amp; corner</summary><div class="ctx-more-body">'
       + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Corner</span><span class="ctx-opt-btns">'
-      + [['br', 'Bottom-right'], ['tr', 'Top-right'], ['tl', 'Top-left']].map(([v, lbl]) =>
+      + [['br', 'Bot-right'], ['tr', 'Top-right'], ['tl', 'Top-left']].map(([v, lbl]) =>
         '<button type="button" class="ctx-chip-btn' + (ml.position === v ? ' is-on' : '') + '" data-ml="position" data-val="' + v + '">' + lbl + '</button>'
       ).join('') + '</span></div>'
       + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Max per turn</span><span class="ctx-opt-btns">'
@@ -2444,13 +2632,13 @@ APP_JS = r"""(() => {
       + '<div class="ctx-sep"></div>';
 
     const defs = [
-      ['falsetto', 'Falsetto / very high pitch', '9.5+ semitones above normal'],
-      ['high', 'Rising / high pitch', '6+ semitones rising'],
-      ['low', 'Low pitch drop', '3.5+ semitones below normal'],
-      ['loud', 'Loud voice spike', '7.5+ dB louder than normal'],
-      ['quiet', 'Quiet / soft voice', '6.5+ dB softer than normal'],
-      ['fast', 'Fast speaking pace', '1.45× normal speed or faster'],
-      ['slow', 'Slow / drawn-out pace', '0.62× normal speed or slower'],
+      ['falsetto', 'Falsetto', '9.5+ semitones above normal'],
+      ['high', 'Rising pitch', '6+ semitones rising'],
+      ['low', 'Low pitch', '3.5+ semitones below normal'],
+      ['loud', 'Loud', '7.5+ dB louder than normal'],
+      ['quiet', 'Quiet', '6.5+ dB softer than normal'],
+      ['fast', 'Fast', '1.45× normal speed or faster'],
+      ['slow', 'Slow', '0.62× normal speed or slower'],
     ];
     for (const [k, lbl, tip] of defs) {
       out += '<label class="ctx-check-row" title="' + html(tip) + '">'
@@ -2465,7 +2653,7 @@ APP_JS = r"""(() => {
     positionFixedPopover(pop, anchorX, anchorY);
   }
 
-  // Right-click menu on rows: simple, plain-English Show / Hide checklist
+  // Right-click menu on rows: concise, direct Show / Hide checklist (zero verbose subtitles)
   function renderStreamMenu(anchorX, anchorY) {
     const menu = document.getElementById('stream-ctx-menu');
     if (!menu || !ctxMenuState || !model) return;
@@ -2476,20 +2664,18 @@ APP_JS = r"""(() => {
     const hitRi = sc && hitKind ? sc.rows.findIndex(r => r.kind === hitKind) : -1;
     ctxMenuState.hitRi = hitRi;
 
-    let out = '<div class="ctx-head">'
+    let out = '<div class="ctx-head" title="Drag to move">'
       + (hitSpk ? avatarHtml(hitSpk, 'av-xs') : '')
-      + '<span>' + html(hitSpk ? (spkName + ' — Show / Hide Rows') : 'Show / Hide Rows (All Speakers)') + '</span>'
+      + '<span>' + html(hitSpk ? (spkName + ' · Rows') : 'All Speakers · Rows') + '</span>'
       + '<button type="button" class="ctx-head-close" data-act="close-menu">×</button></div>';
 
     if (sc) {
       for (const st of AVAILABLE_STREAMS) {
         const checked = speakerHasKind(sc, st.id);
-        out += '<label class="ctx-check-row">'
+        out += '<label class="ctx-check-row"' + (st.tip ? ' title="' + html(st.tip) + '"' : '') + '>'
           + '<input type="checkbox"' + (checked ? ' checked' : '')
           + ' data-ctx-row="' + html(st.id) + '" data-spk="' + html(hitSpk) + '">'
-          + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(st.label) + '</span>'
-          + (st.desc ? '<span class="ctx-sub">' + html(st.desc) + '</span>' : '')
-          + '</span></label>';
+          + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(st.label) + '</span></span></label>';
       }
 
       if (hitRi >= 0) {
@@ -2498,7 +2684,7 @@ APP_JS = r"""(() => {
         const bgOpts = combinableBgLayers(hitSpk).filter(b => b.id !== row.kind);
         if (bgOpts.length) {
           out += '<div class="ctx-sep"></div>'
-            + '<div class="ctx-sec">Show behind ' + html(rowLabel) + '</div>';
+            + '<div class="ctx-sec">Behind ' + html(rowLabel) + '</div>';
           for (const b of bgOpts) {
             const on = row.bg.includes(b.id);
             out += '<label class="ctx-check-row">'
@@ -2519,23 +2705,21 @@ APP_JS = r"""(() => {
 
       out += '<div class="ctx-sep"></div>'
         + '<button type="button" class="ctx-item" data-act="toggle-spk-float" data-spk="' + html(hitSpk) + '">'
-        + '<span>' + (sc.placement === 'float' ? 'Dock ' + html(spkName) + ' below video' : 'Float ' + html(spkName) + ' over video') + '</span></button>'
+        + '<span>' + (sc.placement === 'float' ? 'Dock below video' : 'Float over video') + '</span></button>'
         + '<button type="button" class="ctx-item" data-act="open-spk-cfg" data-spk="' + html(hitSpk) + '">'
-        + '<span>More settings (size, all speakers, layout)…</span></button>';
+        + '<span>More settings…</span></button>';
     } else {
       const visSpks = speakerOrder.filter(s => speakerConfigs[s]?.visible);
       const targets = visSpks.length ? visSpks : speakerOrder;
       for (const st of AVAILABLE_STREAMS) {
         const allHave = targets.length > 0 && targets.every(s => speakerHasKind(speakerConfigs[s], st.id));
-        out += '<label class="ctx-check-row">'
+        out += '<label class="ctx-check-row"' + (st.tip ? ' title="' + html(st.tip) + '"' : '') + '>'
           + '<input type="checkbox"' + (allHave ? ' checked' : '')
           + ' data-ctx-all-row="' + html(st.id) + '">'
-          + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(st.label) + '</span>'
-          + (st.desc ? '<span class="ctx-sub">' + html(st.desc) + '</span>' : '')
-          + '</span></label>';
+          + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(st.label) + '</span></span></label>';
       }
       out += '<div class="ctx-sep"></div>'
-        + '<button type="button" class="ctx-item" data-act="open-all"><span>More settings (speakers, size, layout)…</span></button>';
+        + '<button type="button" class="ctx-item" data-act="open-all"><span>More settings…</span></button>';
     }
 
     menu.innerHTML = out;
@@ -3727,10 +3911,11 @@ APP_JS = r"""(() => {
       const cfgBtn = !sameAsPrev
         ? '<button type="button" class="lbl-cfg-btn" data-cfg-spk="' + html(spk) + '" title="Customize ' + html(spkName) + ' rows and size">⚙</button>'
         : '';
+      const showSubKind = rows.length > 1 || !isPrimaryStreamKind(kind) || bgExtras.length > 0;
       const labelHtml = !sameAsPrev
-        ? grip + av + '<span class="lbl-txt">' + html(spkName) + '</span>'
-          + (rows.length > 1 || !isPrimaryStreamKind(kind) || bgExtras.length ? '<span class="lbl-kind">' + html(kindBadge) + '</span>' : '')
-          + cfgBtn
+        ? grip + av + '<span class="lbl-stack"><span class="lbl-txt">' + html(spkName) + '</span>'
+          + (showSubKind ? '<span class="lbl-sub">' + html(kindBadge) + '</span>' : '')
+          + '</span>' + cfgBtn
         : grip + av + '<span class="lbl-txt">' + html(kindBadge) + '</span>';
 
       return '<div class="' + rowCls + '" style="--row-base-rem:' + baseRem.toFixed(2) + 'rem"'
@@ -4390,6 +4575,7 @@ APP_JS = r"""(() => {
     const pw = document.getElementById('player-wrap');
     const panel = document.getElementById('transcript-panel');
     const btn = document.getElementById('toggle-split-view');
+    applyGutterWidth();
     if (isPlayerFullscreen()) {
       if (pw) pw.style.height = '';
       syncDockHost();
@@ -4398,8 +4584,18 @@ APP_JS = r"""(() => {
       renderAllFloatCards(true);
       return;
     }
-    const active = splitView && window.innerWidth >= 1040;
+    const wide = window.innerWidth >= 1040;
+    const rowsBeside = wide && (stageCfg.rowsSide === 'left' || stageCfg.rowsSide === 'right') && anyDockedSpeakers();
+    const active = !rowsBeside && splitView && wide;
     main.classList.toggle('split-view', active);
+    main.classList.toggle('rows-beside', rowsBeside);
+    main.classList.toggle('rows-left', rowsBeside && stageCfg.rowsSide === 'left');
+    main.classList.toggle('rows-right', rowsBeside && stageCfg.rowsSide === 'right');
+    if (rowsBeside) {
+      main.style.setProperty('--rows-side-w', clampNum(stageCfg.rowsSidePct, 25, 55, 40) + '%');
+    } else {
+      main.style.removeProperty('--rows-side-w');
+    }
     if (btn) {
       btn.setAttribute('aria-pressed', String(splitView));
       btn.textContent = splitView ? 'Split' : 'Below';
@@ -4407,24 +4603,34 @@ APP_JS = r"""(() => {
     const hdr = document.querySelector('header.top');
     const viz = document.getElementById('viz-stage');
     const hdrH = hdr ? Math.ceil(hdr.getBoundingClientRect().height) : 50;
-    const vizH = viz ? Math.ceil(viz.getBoundingClientRect().height) : 210;
+    const vizH = !rowsBeside && viz ? Math.ceil(viz.getBoundingClientRect().height) : 0;
     const budgetH = Math.max(220, window.innerHeight - hdrH - vizH - 22);
     const ar = parseAspect(stageCfg.videoAspect);
+    const hasFloat = anyFloatingSpeakers();
+    const scaleMul = hasFloat ? 1.0 : clampNum(stageCfg.videoScale, 0.4, 1.0, 1.0);
 
-    if (!active) {
-      // Stacked / Below-video Theater mode: strictly cap height so wide monitors NEVER overzoom!
+    if (rowsBeside) {
       main.style.removeProperty('--split-col-w');
-      const autoH = Math.max(220, Math.min(Math.round(window.innerHeight * 0.72), budgetH));
-      const targetH = stageCfg.winStageH > 0
+      const autoH = Math.max(240, Math.min(Math.round(window.innerHeight * 0.78), window.innerHeight - hdrH - 28));
+      const baseH = stageCfg.winStageH > 0
         ? Math.max(180, Math.min(Math.round(window.innerHeight * 0.88), stageCfg.winStageH))
         : autoH;
-      if (pw) pw.style.height = targetH + 'px';
+      if (pw) pw.style.height = Math.max(180, Math.round(baseH * scaleMul)) + 'px';
+      if (panel) panel.style.height = '';
+    } else if (!active) {
+      main.style.removeProperty('--split-col-w');
+      const autoH = Math.max(220, Math.min(Math.round(window.innerHeight * 0.72), budgetH));
+      const baseH = stageCfg.winStageH > 0
+        ? Math.max(180, Math.min(Math.round(window.innerHeight * 0.88), stageCfg.winStageH))
+        : autoH;
+      if (pw) pw.style.height = Math.max(180, Math.round(baseH * scaleMul)) + 'px';
       if (panel) panel.style.height = '';
     } else {
       const autoH = Math.max(230, Math.min(Math.round(window.innerHeight * 0.66), budgetH));
-      const targetH = stageCfg.winStageH > 0
+      const baseH = stageCfg.winStageH > 0
         ? Math.max(200, Math.min(Math.round(window.innerHeight * 0.85), stageCfg.winStageH))
         : autoH;
+      const targetH = Math.max(180, Math.round(baseH * scaleMul));
       const maxColW = Math.min(Math.round(window.innerWidth * 0.65), Math.round(targetH * ar));
       main.style.setProperty('--split-col-w', Math.max(360, maxColW) + 'px');
       if (pw) pw.style.height = targetH + 'px';
@@ -4889,6 +5095,7 @@ APP_JS = r"""(() => {
   function wirePopoverInteractions() {
     const pop = document.getElementById('cfg-popover');
     if (!pop) return;
+    wirePopoverDragging(pop);
     pop.addEventListener('click', ev => {
       ev.stopPropagation();
       if (ev.target.closest('[data-pop-close]')) { closeCfgPopover(); return; }
@@ -4905,13 +5112,34 @@ APP_JS = r"""(() => {
         else if (k === 'videoAlignX') stageCfg.videoAlignX = v;
         else if (k === 'videoAlignY') stageCfg.videoAlignY = v;
         else if (k === 'videoAspect') stageCfg.videoAspect = v;
-        else if (k === 'fsDock') stageCfg.fsDock = v;
-        else if (k === 'timerPos') stageCfg.timerPos = v;
+        else if (k === 'fsDock') {
+          stageCfg.fsDock = v;
+          stageCfg.fsDockH = 0;
+        } else if (k === 'timerPos') stageCfg.timerPos = v;
         else if (k === 'handlesMode') stageCfg.handlesMode = v;
-        else if (k === 'split') {
+        else if (k === 'rowsWidthMode') stageCfg.rowsWidthMode = v;
+        else if (k === 'rowsAlign') stageCfg.rowsAlign = v;
+        else if (k === 'rowsSide') {
+          if (v === 'float') {
+            setAllSpeakersPlacement('float');
+            renderLayoutPopover(ax, ay);
+            return;
+          }
+          stageCfg.rowsSide = v === 'left' || v === 'right' ? v : 'below';
+          if (Math.abs(stageCfg.videoScale - 0.76) < 0.01 && stageCfg.videoAlignY === 'top') {
+            stageCfg.videoScale = 1.0;
+            stageCfg.videoAlignY = 'center';
+          }
+          saveStageCfg();
+          setAllSpeakersPlacement('dock');
+          renderLayoutPopover(ax, ay);
+          return;
+        } else if (k === 'split') {
           splitView = v === 'true';
           localStorage.setItem('ovpub.split', String(splitView));
         } else if (k === 'all-dock') {
+          stageCfg.rowsSide = 'below';
+          saveStageCfg();
           setAllSpeakersPlacement('dock');
           renderLayoutPopover(ax, ay);
           return;
@@ -4951,6 +5179,7 @@ APP_JS = r"""(() => {
           saveStageCfg();
           applyHandlesMode();
           applyTimerPosClasses();
+          applyGutterWidth();
           setAllSpeakersPlacement('dock');
           applySplitLayout();
           renderLayoutPopover(ax, ay);
@@ -4959,6 +5188,7 @@ APP_JS = r"""(() => {
         saveStageCfg();
         applyHandlesMode();
         applyTimerPosClasses();
+        applyGutterWidth();
         syncDockHost();
         applySplitLayout();
         renderLanesWindow(true);
@@ -4980,10 +5210,12 @@ APP_JS = r"""(() => {
           scrollCfg = {...DEFAULT_SCROLL_CFG};
         } else if (k === 'mode' && ['smooth', 'page-slide', 'page-snap'].includes(v)) {
           scrollCfg.mode = v;
+          if (v !== 'smooth' && scrollCfg.landAt > 0.45) scrollCfg.landAt = 0.20;
         } else if (k === 'jumpAt') {
-          scrollCfg.jumpAt = clampNum(v, 0.6, 0.95, 0.85);
+          scrollCfg.jumpAt = clampNum(v, 0.55, 0.95, 0.85);
         } else if (k === 'landAt') {
-          scrollCfg.landAt = clampNum(v, 0.05, 0.45, 0.20);
+          const hi = scrollCfg.mode === 'smooth' ? 0.80 : 0.45;
+          scrollCfg.landAt = clampNum(v, 0.05, hi, 0.20);
         } else if (k === 'slideMs') {
           scrollCfg.slideMs = clampNum(v, 120, 600, 280);
         }
@@ -5163,10 +5395,12 @@ APP_JS = r"""(() => {
         const k = t.dataset.scrRng;
         const raw = Number(t.value);
         if (k === 'jumpAt') {
-          scrollCfg.jumpAt = clampNum(raw / 100, 0.6, 0.95, 0.85);
+          scrollCfg.jumpAt = clampNum(raw / 100, 0.55, 0.95, 0.85);
+          if (scrollCfg.landAt > scrollCfg.jumpAt - 0.12) scrollCfg.landAt = Math.max(0.05, scrollCfg.jumpAt - 0.15);
           if (metaEl) metaEl.textContent = Math.round(scrollCfg.jumpAt * 100) + '%';
         } else if (k === 'landAt') {
-          scrollCfg.landAt = clampNum(raw / 100, 0.05, 0.45, 0.20);
+          const hi = scrollCfg.mode === 'smooth' ? 0.80 : Math.min(0.45, scrollCfg.jumpAt - 0.12);
+          scrollCfg.landAt = clampNum(raw / 100, 0.05, hi, 0.20);
           if (metaEl) metaEl.textContent = Math.round(scrollCfg.landAt * 100) + '%';
         }
         saveScrollCfg();
@@ -5174,11 +5408,31 @@ APP_JS = r"""(() => {
         syncAll(false);
         return;
       }
-      if (t.dataset.layRng === 'videoScale') {
-        stageCfg.videoScale = clampNum(Number(t.value) / 100, 0.4, 1.0, 1.0);
-        if (metaEl) metaEl.textContent = Math.round(stageCfg.videoScale * 100) + '%';
-        saveStageCfg();
-        fitVideoBox();
+      if (t.dataset.layRng) {
+        const k = t.dataset.layRng;
+        const raw = Number(t.value);
+        if (k === 'videoScale') {
+          stageCfg.videoScale = clampNum(raw / 100, 0.4, 1.0, 1.0);
+          saveStageCfg();
+          applySplitLayout();
+        } else if (k === 'rowsSidePct') {
+          stageCfg.rowsSidePct = clampNum(raw, 25, 55, 40);
+          if (metaEl) metaEl.textContent = Math.round(stageCfg.rowsSidePct) + '%';
+          saveStageCfg();
+          applySplitLayout();
+        } else if (k === 'rowsWidthPct') {
+          stageCfg.rowsWidthPct = clampNum(raw, 40, 100, 75);
+          if (metaEl) metaEl.textContent = Math.round(stageCfg.rowsWidthPct) + '%';
+          saveStageCfg();
+          syncRowsWidth();
+          renderLanesWindow(false);
+        } else if (k === 'gutterPx') {
+          stageCfg.gutterPx = Math.round(clampNum(raw, 120, 380, 220));
+          if (metaEl) metaEl.textContent = stageCfg.gutterPx + 'px';
+          saveStageCfg();
+          applyGutterWidth();
+          renderLanesWindow(false);
+        }
         return;
       }
       if (t.dataset.scRng) {
@@ -5338,7 +5592,7 @@ APP_JS = r"""(() => {
   }
 
   function wireStageSplitters() {
-    // 1) Fullscreen dock <-> video splitter
+    // 1) Fullscreen dock <-> video splitter (supports bottom/top AND left/right)
     const splitter = document.getElementById('stage-splitter');
     const stageDock = document.getElementById('stage-dock');
     if (splitter && stageDock) {
@@ -5346,10 +5600,14 @@ APP_JS = r"""(() => {
       splitter.addEventListener('pointerdown', ev => {
         if (ev.button !== 0) return;
         ev.preventDefault();
+        const isSide = stageCfg.fsDock === 'left' || stageCfg.fsDock === 'right';
+        const r = stageDock.getBoundingClientRect();
         spDrag = {
-          startY: ev.clientY,
-          startH: stageDock.getBoundingClientRect().height || 200,
+          isSide,
+          startX: ev.clientX, startY: ev.clientY,
+          startW: r.width || 420, startH: r.height || 200,
           isTop: stageCfg.fsDock === 'top',
+          isLeft: stageCfg.fsDock === 'left',
         };
         splitter.classList.add('is-active');
         document.body.classList.add('is-dragging-layout');
@@ -5357,10 +5615,17 @@ APP_JS = r"""(() => {
       });
       splitter.addEventListener('pointermove', ev => {
         if (!spDrag) return;
-        const dy = spDrag.isTop ? (ev.clientY - spDrag.startY) : (spDrag.startY - ev.clientY);
-        const nextH = clampNum(spDrag.startH + dy, 84, Math.round(window.innerHeight * 0.65), 220);
-        stageCfg.fsDockH = Math.round(nextH);
-        stageDock.style.height = stageCfg.fsDockH + 'px';
+        if (spDrag.isSide) {
+          const dx = spDrag.isLeft ? (ev.clientX - spDrag.startX) : (spDrag.startX - ev.clientX);
+          const nextW = clampNum(spDrag.startW + dx, 260, Math.round(window.innerWidth * 0.58), 420);
+          stageCfg.fsDockH = Math.round(nextW);
+          stageDock.style.width = stageCfg.fsDockH + 'px';
+        } else {
+          const dy = spDrag.isTop ? (ev.clientY - spDrag.startY) : (spDrag.startY - ev.clientY);
+          const nextH = clampNum(spDrag.startH + dy, 84, Math.round(window.innerHeight * 0.65), 220);
+          stageCfg.fsDockH = Math.round(nextH);
+          stageDock.style.height = stageCfg.fsDockH + 'px';
+        }
         fitVideoBox();
       });
       const done = () => {
@@ -5392,8 +5657,9 @@ APP_JS = r"""(() => {
         if (!wDrag) return;
         const nextH = clampNum(wDrag.startH + (ev.clientY - wDrag.startY), 180, Math.round(window.innerHeight * 0.88), 420);
         stageCfg.winStageH = Math.round(nextH);
+        stageCfg.videoScale = 1.0;
         pw.style.height = stageCfg.winStageH + 'px';
-        if (splitView && window.innerWidth >= 1040) {
+        if (splitView && stageCfg.rowsSide === 'below' && window.innerWidth >= 1040) {
           const panel = document.getElementById('transcript-panel');
           if (panel) panel.style.height = stageCfg.winStageH + 'px';
         }
@@ -5405,10 +5671,44 @@ APP_JS = r"""(() => {
         document.body.classList.remove('is-dragging-layout');
         saveStageCfg();
         fitVideoBox();
+        renderLanesWindow(true);
         renderAllFloatCards(true);
       };
       winRz.addEventListener('pointerup', done);
       winRz.addEventListener('pointercancel', done);
+    }
+
+    // 3) Draggable speaker-name column width resizer (#gutter-rz)
+    const gutterRz = document.getElementById('gutter-rz');
+    const lanesStage = document.getElementById('lanes-stage');
+    if (gutterRz && lanesStage) {
+      let gDrag = null;
+      gutterRz.addEventListener('pointerdown', ev => {
+        if (ev.button !== 0 || stageCfg.handlesMode === 'hidden') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const gEl = document.getElementById('lanes-gutter');
+        const curW = gEl ? Math.round(gEl.getBoundingClientRect().width) : 220;
+        gDrag = {startX: ev.clientX, startW: curW || 220};
+        gutterRz.classList.add('is-active');
+        document.body.classList.add('is-dragging-layout');
+        try { gutterRz.setPointerCapture(ev.pointerId); } catch {}
+      });
+      gutterRz.addEventListener('pointermove', ev => {
+        if (!gDrag) return;
+        stageCfg.gutterPx = Math.round(clampNum(gDrag.startW + (ev.clientX - gDrag.startX), 120, 380, 220));
+        applyGutterWidth();
+      });
+      const doneG = () => {
+        if (!gDrag) return;
+        gDrag = null;
+        gutterRz.classList.remove('is-active');
+        document.body.classList.remove('is-dragging-layout');
+        saveStageCfg();
+        renderLanesWindow(true);
+      };
+      gutterRz.addEventListener('pointerup', doneG);
+      gutterRz.addEventListener('pointercancel', doneG);
     }
   }
 
@@ -5782,6 +6082,9 @@ APP_JS = r"""(() => {
     // Right-click row/speaker context menu actions
     const ctxMenu = document.getElementById('stream-ctx-menu');
     if (ctxMenu) {
+      wirePopoverDragging(ctxMenu, (nx, ny) => {
+        if (ctxMenuState) { ctxMenuState.x = nx; ctxMenuState.y = ny; }
+      });
       ctxMenu.addEventListener('change', ev => {
         ev.stopPropagation();
         if (!ctxMenuState) return;
@@ -5840,7 +6143,10 @@ APP_JS = r"""(() => {
       ctxMenu.addEventListener('contextmenu', ev => ev.preventDefault());
     }
 
-    document.addEventListener('click', closeAllPopovers);
+    document.addEventListener('click', () => {
+      if (performance.now() < suppressDocClickUntil) return;
+      closeAllPopovers();
+    });
     document.addEventListener('keydown', ev => {
       if (ev.key === 'Escape') { closeAllPopovers(); return; }
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -6275,6 +6581,7 @@ def _index_html(
   <section class="viz-stage" id="viz-stage">
     <div class="speaker-lanes" id="speaker-lanes">
       <div class="lanes-stage timer-bottom" id="lanes-stage">
+        <div class="gutter-rz" id="gutter-rz" title="Drag to resize speaker name column"></div>
         <div class="lanes-body" id="lanes-body"></div>
         <div class="lanes-ruler-row" id="lanes-ruler-row">
           <div class="lanes-gutter" id="lanes-gutter" title="Current time — click to copy timestamp link">

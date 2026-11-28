@@ -513,10 +513,12 @@ class ExportOverlapPageTests(unittest.TestCase):
             self.assertEqual(es_tr["segments"][0]["std"], "Tú sabes cómo es.")
             self.assertEqual(len(es_tr["overlaps"]), 1)
             es_js = (out_dir_es / "app.js").read_text(encoding="utf-8")
-            self.assertIn("Word-by-word English (grammar & nuances)", es_js)
+            self.assertIn("Word-by-word English", es_js)
             self.assertIn("Translated English", es_js)
             self.assertIn("shortGrammarCue", es_js)
             self.assertIn("spkDisplay", es_js)
+            self.assertIn("wirePopoverDragging", es_js)
+            self.assertIn("syncRowsWidth", es_js)
 
     def test_extract_prosody_yin_tracks_pitch_and_loudness(self):
         import importlib.util
