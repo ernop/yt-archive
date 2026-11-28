@@ -555,8 +555,9 @@ class GpuGateTests(unittest.TestCase):
         self.assertEqual(artifact["device"], "cpu")
         self.assertNotIn("hold", [e[0] for e in events])
 
-    def test_the_gate_is_absent_without_its_file(self):
-        with mock.patch.dict(os.environ, {"YT_ARCHIVE_GPU_GATE": str(self.data / "missing.py")}):
+    def test_the_gate_is_absent_when_uninstalled(self):
+        err = ModuleNotFoundError("No module named 'gpu_gate'", name="gpu_gate")
+        with mock.patch.object(gpu_gate.importlib, "import_module", side_effect=err):
             self.assertIsNone(gpu_gate.load())
 
     def test_the_service_hears_the_childs_log_and_progress(self):

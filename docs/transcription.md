@@ -113,9 +113,9 @@ captions are not shown against new media.
 
 Settled 2026-11-10 (updated 2026-11-28 for standalone `mybrowser/utilities/gpu-gate`).
 Every program on this computer that puts anything on the GPU holds it through
-the standalone gate first (`~/proj/mybrowser/utilities/gpu-gate/gpu.py`, design
-in matthoom's `docs/GPU.md`), so none runs out of GPU memory beside another and
-the most urgent work goes first.
+the standalone `gpu_gate` package (`~/proj/mybrowser/utilities/gpu-gate/GPU.md`,
+installed editable into `.venv` by `scripts/setup-venv.sh`), so none runs out of
+GPU memory beside another and the most urgent work goes first.
 Transcription (Whisper and multi-speaker ONNX) is ytarchive's only GPU work:
 shots run CLIP on the processor.
 

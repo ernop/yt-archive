@@ -1,13 +1,10 @@
 """The GPU gate: every program on this computer holds the GPU through the
-standalone gpu-gate (`mybrowser/utilities/gpu-gate/gpu.py`) before it loads
-anything there, so none runs out of GPU memory beside another
+installed standalone `gpu_gate` package (`mybrowser/utilities/gpu-gate/`)
+before it loads anything there, so none runs out of GPU memory beside another
 (docs/transcription.md#the-gpu-gate)."""
 from __future__ import annotations
 
-import importlib.util
-import os
-import sys
-from pathlib import Path
+import importlib
 
 # Whisper large-v3 in float16 had at most 4.4 GB on the GPU on 6 minutes of speech and 5.3 GB
 # on 78, read every 5 s by `gpu run` (2026-11-10): longer audio reaches a little higher. The
@@ -41,26 +38,14 @@ ENGLISH_CLICKED = {"who": "ytarchive english", "lane": "now"}
 ENGLISH_BY_HAND = {"who": "ytarchive english, run by hand", "lane": "backfill"}
 
 
-def gate_path() -> Path:
-    configured = os.environ.get("YT_ARCHIVE_GPU_GATE")
-    if configured:
-        return Path(configured).expanduser()
-    return Path(__file__).resolve().parents[2] / "mybrowser" / "utilities" / "gpu-gate" / "gpu.py"
-
-
 def load():
-    """The gate's module, or None on a computer without it."""
-    path = gate_path()
-    if not path.is_file():
-        return None
-    loaded = sys.modules.get("gpu")
-    if loaded is not None and getattr(loaded, "__file__", "") == str(path):
-        return loaded
-    spec = importlib.util.spec_from_file_location("gpu", path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["gpu"] = module  # its dataclasses look the module up while it loads
-    spec.loader.exec_module(module)
-    return module
+    """Return the installed `gpu_gate` module, or None on machines without it."""
+    try:
+        return importlib.import_module("gpu_gate")
+    except ModuleNotFoundError as exc:
+        if exc.name == "gpu_gate":
+            return None
+        raise
 
 
 def whisper_minutes(seconds: float) -> float:

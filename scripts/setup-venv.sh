@@ -47,6 +47,12 @@ uv pip install --python "$PY" \
 # 2. Project dependencies from requirements.txt.
 uv pip install --python "$PY" -r "$ROOT/requirements.txt"
 
+# 2b. Standalone GPU gate package (editable) when present on this machine.
+GPU_GATE_DIR="$ROOT/../mybrowser/utilities/gpu-gate"
+if [[ -f "$GPU_GATE_DIR/pyproject.toml" ]]; then
+  uv pip install --python "$PY" -e "$GPU_GATE_DIR"
+fi
+
 # 3. faster-whisper and kokoro-onnx declare CPU `onnxruntime`, which overwrites
 #    onnxruntime-gpu's shared libraries if left installed. Remove CPU onnxruntime
 #    and reinstall pinned CUDA 12 onnxruntime-gpu cleanly.
