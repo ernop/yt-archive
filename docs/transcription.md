@@ -111,10 +111,11 @@ captions are not shown against new media.
 
 ## The GPU gate
 
-Settled 2026-11-10 (updated 2026-11-25 for multi-speaker ONNX). Every program
-on this computer that puts anything on the GPU holds it through matthoom's gate
-first (`core/utils/gpu.py`, explained in matthoom's `docs/GPU.md`), so none
-runs out of GPU memory beside another and the most urgent work goes first.
+Settled 2026-11-10 (updated 2026-11-28 for standalone `mybrowser/utilities/gpu-gate`).
+Every program on this computer that puts anything on the GPU holds it through
+the standalone gate first (`~/proj/mybrowser/utilities/gpu-gate/gpu.py`, design
+in matthoom's `docs/GPU.md`), so none runs out of GPU memory beside another and
+the most urgent work goes first.
 Transcription (Whisper and multi-speaker ONNX) is ytarchive's only GPU work:
 shots run CLIP on the processor.
 
@@ -155,7 +156,7 @@ shots run CLIP on the processor.
   ranks above `now`, and a three-hour recording takes about 7 minutes in
   multi-speaker mode or 16 minutes in Whisper.
 - On the processor there is no hold. Where the gate is not installed
-  (matthoom not checked out beside this repo), transcription runs without it;
+  (`mybrowser` not checked out beside this repo), transcription runs without it;
   `YT_ARCHIVE_GPU_GATE` points at the gate's file anywhere else.
 
 ## Files

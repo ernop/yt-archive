@@ -45,6 +45,7 @@ def _page(
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>{_esc(title)}</title>
+<link rel="icon" type="image/svg+xml" href="{_esc(_static_url("favicon.svg"))}">
 <link rel="stylesheet" href="{_esc(_static_url("app.css"))}">
 {extra_head}
 </head><body>

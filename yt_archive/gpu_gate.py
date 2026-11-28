@@ -1,6 +1,7 @@
-"""The GPU gate: every program on this computer holds the GPU through matthoom's
-core/utils/gpu.py before it loads anything there, so none runs out of GPU memory beside
-another (docs/transcription.md#the-gpu-gate)."""
+"""The GPU gate: every program on this computer holds the GPU through the
+standalone gpu-gate (`mybrowser/utilities/gpu-gate/gpu.py`) before it loads
+anything there, so none runs out of GPU memory beside another
+(docs/transcription.md#the-gpu-gate)."""
 from __future__ import annotations
 
 import importlib.util
@@ -44,7 +45,7 @@ def gate_path() -> Path:
     configured = os.environ.get("YT_ARCHIVE_GPU_GATE")
     if configured:
         return Path(configured).expanduser()
-    return Path(__file__).resolve().parents[2] / "matthoom" / "core" / "utils" / "gpu.py"
+    return Path(__file__).resolve().parents[2] / "mybrowser" / "utilities" / "gpu-gate" / "gpu.py"
 
 
 def load():
