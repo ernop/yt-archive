@@ -1644,26 +1644,30 @@ APP_JS = r"""(() => {
     return bg;
   }
   function normRowEntry(entry, spk, legacyFlags) {
+    const remapKind = k => (k === 'text' && !STREAM_MAP.has('text') && STREAM_MAP.has(defaultPrimaryKind()) ? defaultPrimaryKind() : k);
     if (typeof entry === 'string') {
-      if (!STREAM_MAP.has(entry)) return null;
+      const k = remapKind(entry);
+      if (!STREAM_MAP.has(k)) return null;
       const bg = [];
-      if (isPrimaryStreamKind(entry)) {
+      if (isPrimaryStreamKind(k)) {
         if (hasProsody && (!legacyFlags || legacyFlags.showTone !== false)) bg.push('tone');
         if (hasProsody && (!legacyFlags || legacyFlags.showBadges !== false)) bg.push('badges');
         if ((!legacyFlags || legacyFlags.showPulses !== false) && spk && (model?.pulsesBySpeaker?.get(spk) || []).length) {
           bg.push('pulses');
         }
-      } else if (entry === 'tone' && hasProsody && (!legacyFlags || legacyFlags.showBadges !== false)) {
+      } else if (k === 'tone' && hasProsody && (!legacyFlags || legacyFlags.showBadges !== false)) {
         bg.push('badges');
       }
-      return {kind: entry, bg};
+      return {kind: k, bg};
     }
-    if (!entry || typeof entry !== 'object' || !STREAM_MAP.has(entry.kind)) return null;
+    if (!entry || typeof entry !== 'object') return null;
+    const k = remapKind(entry.kind);
+    if (!STREAM_MAP.has(k)) return null;
     const validBgs = new Set(combinableBgLayers(spk).map(b => b.id));
     const bg = Array.isArray(entry.bg)
-      ? [...new Set(entry.bg.filter(b => validBgs.has(b) && b !== entry.kind))]
+      ? [...new Set(entry.bg.filter(b => validBgs.has(b) && b !== k))]
       : [];
-    return {kind: entry.kind, bg};
+    return {kind: k, bg};
   }
   function speakerHasKind(cfg, kind) {
     return Boolean(cfg && Array.isArray(cfg.rows) && cfg.rows.some(r => r.kind === kind));
@@ -5021,8 +5025,8 @@ APP_JS = r"""(() => {
     if (filter === 'slang') return diff === 'slang';
     if (filter === 'ar') return diff === 'ar';
     if (filter === 'econ') return diff === 'econ';
-    if (filter === 'c1+') return diff === 'c1' || diff === 'econ' || diff === 'ar';
-    if (filter === 'b2+') return diff === 'b2' || diff === 'c1' || diff === 'econ' || diff === 'ar';
+    if (filter === 'c1+') return diff === 'c1' || diff === 'econ' || diff === 'ar' || diff === 'slang' || diff === 'mtg';
+    if (filter === 'b2+') return diff === 'b2' || diff === 'c1' || diff === 'econ' || diff === 'ar' || diff === 'slang' || diff === 'mtg';
     if (filter === 'n1+') return diff === 'n1' || diff === 'slang' || diff === 'mtg';
     if (filter === 'n2+') return diff === 'n2' || diff === 'n1' || diff === 'slang' || diff === 'mtg';
     return diff !== 'basic';
@@ -5817,12 +5821,21 @@ APP_JS = r"""(() => {
       syncStudyToolbarButtons();
       const vDiffSel = document.getElementById('vocab-diff');
       if (vDiffSel) {
-        if (doc.language === 'es') {
+        if (doc.language === 'es' && doc.dialect === 'ar') {
           vDiffSel.innerHTML =
             '<option value="b2+">Argentinian slang · Politics · Intermediate+ (hide basic)</option>'
             + '<option value="c1+">Argentinian slang · Politics · Advanced only</option>'
             + '<option value="ar">Argentinian idioms &amp; slang</option>'
             + '<option value="econ">Politics &amp; economics terms</option>'
+            + '<option value="all">All words (including basic)</option>';
+          const saved = localStorage.getItem('ovpub.vocabDiff.' + doc.language);
+          vocabDiff = saved && [...vDiffSel.options].some(o => o.value === saved) ? saved : 'b2+';
+        } else if (doc.language === 'es') {
+          vDiffSel.innerHTML =
+            '<option value="b2+">Slang · Game terms · Intermediate+ (hide basic)</option>'
+            + '<option value="c1+">Slang · Game terms · Advanced only</option>'
+            + '<option value="slang">Spanish idioms &amp; slang</option>'
+            + '<option value="mtg">Game / domain terms</option>'
             + '<option value="all">All words (including basic)</option>';
           const saved = localStorage.getItem('ovpub.vocabDiff.' + doc.language);
           vocabDiff = saved && [...vDiffSel.options].some(o => o.value === saved) ? saved : 'b2+';
