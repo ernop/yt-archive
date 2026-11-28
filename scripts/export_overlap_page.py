@@ -148,6 +148,28 @@ header.top h1 { margin: 0; font-size: 1.04rem; line-height: 1.25; font-weight: 7
 .top-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .38rem .72rem; font-size: .82rem; }
 .top-nav .sep { opacity: .45; }
 .top-nav button { font-size: .78rem; padding: .14rem .44rem; }
+.speed-ctrl {
+  display: inline-flex; align-items: center; border: 1px solid #383f4b;
+  border-radius: 5px; overflow: hidden; background: #12161e;
+}
+.speed-ctrl button {
+  border: 0; border-radius: 0; background: transparent; padding: .14rem .4rem;
+  font: 700 .76rem/1.25 var(--mono); font-variant-numeric: tabular-nums;
+  color: #e2e8f0;
+}
+.speed-ctrl button:hover { background: #1e2532; color: #fff; }
+.speed-ctrl .speed-val {
+  min-width: 3.1rem; text-align: center;
+  border-left: 1px solid #2b323d; border-right: 1px solid #2b323d;
+  color: #fff;
+}
+.speed-ctrl .speed-val.is-custom { background: #142618; color: #7ee787; }
+.density-hint {
+  margin-left: .45rem; padding: .08rem .4rem; font-size: .72rem; font-weight: 700;
+  color: #fde68a; background: #261d06; border: 1px solid rgba(255, 210, 64, 0.55);
+  border-radius: 4px;
+}
+.density-hint:hover { background: #3b2c09; border-color: #ffd240; color: #fff; }
 .chapters { display: flex; flex-wrap: wrap; align-items: center; gap: .24rem; margin-top: .25rem; }
 .chapters button { font-size: .74rem; padding: .1rem .38rem; background: #111419; border-color: #2d333e; }
 
@@ -320,7 +342,7 @@ html.handles-show .lbl-cfg-btn { opacity: 1; }
 html.handles-hover .fc-stage, html.handles-hidden .fc-stage { border-radius: 5px; }
 .fc-rows { display: flex; flex-direction: column; order: 2; }
 .fc-ruler-row {
-  display: grid; grid-template-columns: var(--fc-gutter, 6.2rem) minmax(0, 1fr);
+  display: grid; grid-template-columns: var(--fc-gutter, 8.8rem) minmax(0, 1fr);
   height: calc(1.3rem * var(--fc-scale)); background: rgba(12, 15, 21, 0.94);
   border-top: 1px solid rgba(255, 255, 255, 0.14); order: 3;
 }
@@ -362,7 +384,7 @@ html.handles-hover .fc-stage, html.handles-hidden .fc-stage { border-radius: 5px
 }
 .spk-float-card .lane-block {
   top: 2px; bottom: 2px;
-  font-size: calc(.84rem * var(--fc-scale));
+  font-size: calc(.84rem * var(--fc-scale) * var(--dense-scale, 1));
   line-height: calc(var(--row-base-rem, 2.55rem) * var(--fc-scale) - 6px);
 }
 .spk-float-card .lane-block.has-tone-blk {
@@ -371,7 +393,7 @@ html.handles-hover .fc-stage, html.handles-hidden .fc-stage { border-radius: 5px
 .spk-float-card .lane-block.has-tone-blk .lane-words {
   height: 52%; line-height: calc(1.48rem * var(--fc-scale));
 }
-.spk-float-card .lane-block.lb-ww { font-size: calc(.74rem * var(--fc-scale)); }
+.spk-float-card .lane-block.lb-ww { font-size: calc(.74rem * var(--fc-scale) * var(--dense-scale, 1)); }
 .spk-float-card .lane-block.lb-en,
 .spk-float-card .lane-block.lb-std,
 .spk-float-card .lane-block.lb-custom-text { font-size: calc(.78rem * var(--fc-scale)); }
@@ -571,7 +593,7 @@ html.handles-hidden .gutter-rz { display: none; }
   border: 1.5px solid var(--spk-color, #7cc4ff);
   background: var(--spk-bg, rgba(124, 196, 255, 0.2));
   color: #fff; padding: 0 .4rem;
-  font-size: calc(.88rem * var(--spk-scale, 1)); font-weight: 600;
+  font-size: calc(.88rem * var(--spk-scale, 1) * var(--dense-scale, 1)); font-weight: 600;
   line-height: calc(var(--row-base-rem, 3.0rem) * var(--spk-scale, 1) - 10px);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; z-index: 2; cursor: pointer;
 }
@@ -616,7 +638,7 @@ html.handles-hidden .gutter-rz { display: none; }
   color: var(--cat-color, #7cc4ff); background: rgba(7, 9, 14, 0.86);
   padding: 0 .22rem; border-radius: 2px; white-space: nowrap;
 }
-.lane-block.ja-furi-blk { line-height: 1.24; font-size: calc(.9rem * var(--spk-scale, 1)); }
+.lane-block.ja-furi-blk { line-height: 1.24; font-size: calc(.9rem * var(--spk-scale, 1) * var(--dense-scale, 1)); }
 .lane-block.ja-furi-blk .lane-word { top: auto; bottom: 3px; line-height: 1.24; }
 .lane-block.ja-furi-blk.has-tone-blk .lane-words { height: 55%; }
 .lane-block.ja-furi-blk rt { display: ruby-text !important; }
@@ -624,7 +646,7 @@ html.handles-hidden .gutter-rz { display: none; }
 .lane-block.lb-ww {
   top: 3px; bottom: 3px; border: 1px dashed var(--spk-color, #7cc4ff);
   background: var(--spk-bg, rgba(124, 196, 255, 0.16));
-  font-size: calc(.77rem * var(--spk-scale, 1)); font-weight: 600;
+  font-size: calc(.77rem * var(--spk-scale, 1) * var(--dense-scale, 1)); font-weight: 600;
   line-height: 1.15;
 }
 .lane-block.lb-ww .lane-word {
@@ -747,9 +769,10 @@ html.handles-hidden .gutter-rz { display: none; }
   text-decoration-thickness: 2px; text-underline-offset: 3px;
 }
 .lane-word.lw-now {
-  background: rgba(255, 255, 255, 0.3);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
-  color: #fff; font-weight: 800;
+  background: rgba(255, 255, 255, 0.30);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.58);
+  text-shadow: 0 0 5px rgba(255, 255, 255, 0.45);
+  color: #fff;
 }
 .lane-block.has-ov { box-shadow: inset 0 -2px 0 rgba(255, 210, 64, 0.85); }
 .lane-block.now {
@@ -1212,6 +1235,11 @@ APP_JS = r"""(() => {
   let ytTime = 0;
   let ytStamp = 0;
   let ytRate = 1;
+  let ytAvailRates = [];
+  let desiredRate = Math.round(Math.max(0.25, Math.min(2.0, Number(localStorage.getItem('ovpub.rate')) || 1)) * 20) / 20;
+  let ratePending = false;
+  let coarseRateSnap = false;
+  let speedCheckTimer = 0;
   let pendingHashSeek = parseHashTime();
   let pendingUserSeek = null;
 
@@ -1742,6 +1770,9 @@ APP_JS = r"""(() => {
 
   function defaultSpeakerOrder() {
     if (!model) return [];
+    if (model.speakers.length > 4) {
+      return [...model.speakers].sort((a, b) => (model.speakerCounts.get(b) || 0) - (model.speakerCounts.get(a) || 0));
+    }
     if (hasStudy && doc && doc.language === 'es' && model.speakers.length >= 4) {
       let primary = model.speakers[0];
       let maxCnt = -1;
@@ -1756,8 +1787,11 @@ APP_JS = r"""(() => {
 
   function makeDefaultSpeakerCfg(spk, idx, total) {
     const slot = defaultFloatSlot(idx, total);
+    const totalSegs = Math.max(1, doc?.segments?.length || 1);
+    const spkCnt = model?.speakerCounts?.get(spk) || 0;
+    const minorBit = total > 4 && idx >= 4 && (spkCnt / totalSegs) < 0.015;
     return {
-      visible: true,
+      visible: !minorBit,
       placement: 'dock', // 'dock' | 'float'
       rows: defaultSpeakerRows(spk, idx),
       showLabel: true,
@@ -2867,6 +2901,82 @@ APP_JS = r"""(() => {
     syncAll(true);
   }
 
+  function fmtRatePct(r) {
+    return Math.round((Number(r) || 1) * 100) + '%';
+  }
+  function nextDiscreteRate(cur, dir) {
+    const rates = (ytAvailRates.length >= 2 ? ytAvailRates : [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2])
+      .slice().sort((a, b) => a - b);
+    if (dir < 0) {
+      for (let i = rates.length - 1; i >= 0; i--) {
+        if (rates[i] < cur - 0.005) return rates[i];
+      }
+      return rates[0];
+    }
+    for (let i = 0; i < rates.length; i++) {
+      if (rates[i] > cur + 0.005) return rates[i];
+    }
+    return rates[rates.length - 1];
+  }
+  function syncSpeedUi() {
+    const shown = (!ytReady || ratePending) ? desiredRate : ytRate;
+    const txt = fmtRatePct(shown);
+    const custom = Math.abs(shown - 1) > 0.005;
+    const stepLblDown = coarseRateSnap ? '−' : '−5%';
+    const stepLblUp = coarseRateSnap ? '+' : '+5%';
+    const downTip = coarseRateSnap
+      ? 'Slower (' + fmtRatePct(nextDiscreteRate(shown, -1)) + ' — YouTube embed snaps to discrete steps)  ['
+      : 'Slower (−5%)  [';
+    const upTip = coarseRateSnap
+      ? 'Faster (' + fmtRatePct(nextDiscreteRate(shown, 1)) + ' — YouTube embed snaps to discrete steps)  ]'
+      : 'Faster (+5%)  ]';
+    const valTip = coarseRateSnap
+      ? 'Playback speed ' + txt + ' (YouTube embed snaps to available steps). Click or press \\ to reset to 100%.'
+      : 'Playback speed ' + txt + '. Click or press \\ to reset to 100%.';
+    for (const [dId, vId, uId] of [['speed-down', 'speed-val', 'speed-up'], ['hud-speed-down', 'hud-speed-val', 'hud-speed-up']]) {
+      const d = document.getElementById(dId);
+      const v = document.getElementById(vId);
+      const u = document.getElementById(uId);
+      if (d) { d.textContent = stepLblDown; d.title = downTip; d.disabled = shown <= 0.255; }
+      if (v) { v.textContent = txt; v.title = valTip; v.classList.toggle('is-custom', custom); }
+      if (u) { u.textContent = stepLblUp; u.title = upTip; u.disabled = shown >= 1.995; }
+    }
+  }
+  function setPlaybackSpeed(rate, persist) {
+    const clamped = Math.round(clampNum(rate, 0.25, 2.0, 1.0) * 20) / 20;
+    desiredRate = clamped;
+    if (persist !== false) localStorage.setItem('ovpub.rate', String(clamped));
+    if (ytReady) {
+      ratePending = true;
+      postYT('setPlaybackRate', [clamped]);
+    } else {
+      ytRate = clamped;
+    }
+    syncSpeedUi();
+  }
+  function stepPlaybackSpeed(dir) {
+    if (speedCheckTimer) { clearTimeout(speedCheckTimer); speedCheckTimer = 0; }
+    const base = (!ytReady || ratePending) ? desiredRate : ytRate;
+    const target = coarseRateSnap
+      ? nextDiscreteRate(base, dir)
+      : Math.round(clampNum(base + dir * 0.05, 0.25, 2.0, 1.0) * 20) / 20;
+    if (Math.abs(target - base) < 0.004) return;
+    const prevRate = ytReady ? ytRate : base;
+    setPlaybackSpeed(target, true);
+    if (ytReady && !coarseRateSnap) {
+      speedCheckTimer = setTimeout(() => {
+        speedCheckTimer = 0;
+        if (Math.abs(ytRate - target) > 0.015 && Math.abs(ytRate - prevRate) < 0.015) {
+          ratePending = false;
+          coarseRateSnap = true;
+          const snapped = nextDiscreteRate(prevRate, dir);
+          if (Math.abs(snapped - ytRate) > 0.005) setPlaybackSpeed(snapped, true);
+          else { desiredRate = ytRate; syncSpeedUi(); }
+        }
+      }, 360);
+    }
+  }
+
   function setupYouTube(videoId) {
     iframe = document.getElementById('yt-frame');
     if (pendingHashSeek == null && model && model.clipStart > 0) {
@@ -2893,6 +3003,7 @@ APP_JS = r"""(() => {
         YT_ORIGIN
       );
       postYT('addEventListener', ['onStateChange']);
+      postYT('addEventListener', ['onPlaybackRateChange']);
     }
     iframe.addEventListener('load', () => {
       ping();
@@ -2908,6 +3019,7 @@ APP_JS = r"""(() => {
       if (!ytReady) {
         ytReady = true;
         if (handshakeTimer) { clearInterval(handshakeTimer); handshakeTimer = 0; }
+        if (Math.abs(desiredRate - 1) > 0.005) postYT('setPlaybackRate', [desiredRate]);
         if (pendingUserSeek != null) {
           const target = pendingUserSeek;
           pendingUserSeek = null;
@@ -2919,14 +3031,23 @@ APP_JS = r"""(() => {
           pendingHashSeek = null;
           syncAll(true);
         }
+        syncSpeedUi();
       }
       if ((msg.event === 'infoDelivery' || msg.event === 'initialDelivery') && msg.info) {
         if (typeof msg.info.currentTime === 'number') {
           ytTime = msg.info.currentTime;
           ytStamp = performance.now();
         }
+        if (Array.isArray(msg.info.availablePlaybackRates) && msg.info.availablePlaybackRates.length) {
+          ytAvailRates = msg.info.availablePlaybackRates.map(Number).filter(n => Number.isFinite(n) && n > 0);
+        }
         if (typeof msg.info.playbackRate === 'number' && msg.info.playbackRate > 0) {
           ytRate = msg.info.playbackRate;
+          if (!ratePending || Math.abs(ytRate - desiredRate) < 0.015) {
+            desiredRate = ytRate;
+            ratePending = false;
+          }
+          syncSpeedUi();
         }
         if (typeof msg.info.playerState === 'number') {
           const playing = msg.info.playerState === 1;
@@ -2937,6 +3058,11 @@ APP_JS = r"""(() => {
           }
         }
         syncAll(false);
+      } else if (msg.event === 'onPlaybackRateChange' && typeof msg.info === 'number' && msg.info > 0) {
+        ytRate = msg.info;
+        desiredRate = msg.info;
+        ratePending = false;
+        syncSpeedUi();
       } else if (msg.event === 'onStateChange') {
         const playing = msg.info === 1;
         ytPlaying = playing;
@@ -3276,49 +3402,120 @@ APP_JS = r"""(() => {
     return parts.join(' ');
   }
 
-  function buildLaneBlockContent(seg, s0, s1, blockPx, info, ctx, withFuri) {
-    const pad = 6;
-    const innerPx = blockPx - pad * 2;
-    if (!ctx || innerPx < 28) return {cls: '', inner: html(seg.text)};
-    const tokens = laneTokensForSpan(seg, s0, s1);
-    if (!tokens.length) return {cls: '', inner: ''};
+  const MIN_DENSE_SCALE = 0.82;
 
-    const useFuri = Boolean(isCjk && withFuri);
-    const spacePx = isCjk ? 3 : Math.max(4, Math.ceil(ctx.measureText(' ').width));
-    const widths = tokens.map(t => {
-      const baseW = Math.ceil(ctx.measureText(t.word).width);
-      if (useFuri && Array.isArray(t.ruby)) {
-        const reading = t.ruby.map(p => p[1] || p[0] || '').join('');
-        return Math.max(baseW, Math.ceil(ctx.measureText(reading).width * 0.58));
-      }
-      return baseW;
-    });
-    const totalPx = widths.reduce((a, b) => a + b, 0) + Math.max(0, tokens.length - 1) * spacePx;
+  function solveElasticWordLayout(tokens, s0, s1, blockPx, baseRem, rightReservePx, mode, measureTokenFn) {
+    const borderPx = 3;
+    const contentPx = Math.max(0, blockPx - borderPx);
+    const padLeft = 6;
+    const padRight = Math.max(6, Math.min(contentPx * 0.42, rightReservePx || 0));
+    const innerPx = contentPx - padLeft - padRight;
+    if (innerPx < 28 || !tokens.length) return null;
+
+    const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 15;
+    const fontPx = Math.max(8, baseRem * rootPx);
     const sDur = Math.max(0.001, s1 - s0);
+    const n = tokens.length;
 
-    let xs;
+    let gPref;
+    let gMin;
+    let cushion;
+    if (mode === 'gloss') {
+      gPref = Math.max(10, Math.round(fontPx * 0.90));
+      gMin = Math.max(7, Math.round(fontPx * 0.58));
+      cushion = 2;
+    } else if (isCjk) {
+      gPref = Math.max(5, Math.round(fontPx * 0.38));
+      gMin = Math.max(3, Math.round(fontPx * 0.22));
+      cushion = 1;
+    } else {
+      gPref = Math.max(9, Math.round(fontPx * 0.65));
+      gMin = Math.max(6, Math.round(fontPx * 0.42));
+      cushion = 2;
+    }
+
+    const measureAt = (scale, cush) => {
+      const ctx = getLaneMeasurer(baseRem * scale);
+      if (!ctx) return null;
+      return tokens.map(t => measureTokenFn(t, ctx) + cush);
+    };
+
+    let widths = measureAt(1.0, cushion);
+    if (!widths) return null;
+    let sumW = widths.reduce((a, b) => a + b, 0);
+    let minTotal = sumW + Math.max(0, n - 1) * gMin;
+    let denseScale = 1.0;
+    let condensed = false;
     let clipped = false;
-    if (totalPx <= innerPx) {
+    let gap = gPref;
+    let xs;
+
+    if (minTotal <= innerPx) {
+      gap = n > 1 ? Math.max(gMin, Math.min(gPref, (innerPx - sumW) / (n - 1))) : 0;
+      const totalPx = sumW + Math.max(0, n - 1) * gap;
       const ideals = tokens.map((t, i) => {
         const raw = ((t.start - s0) / sDur) * innerPx;
         return Math.max(0, Math.min(innerPx - widths[i], raw));
       });
-      xs = solveTimedWordPositions(ideals, widths, spacePx, innerPx, totalPx);
+      xs = solveTimedWordPositions(ideals, widths, gap, innerPx, totalPx);
     } else {
-      clipped = true;
-      xs = [];
-      let cur = 0;
-      for (let i = 0; i < tokens.length; i++) {
-        xs.push(cur);
-        cur += widths[i] + spacePx;
+      condensed = true;
+      denseScale = Math.max(MIN_DENSE_SCALE, Math.min(0.96, (innerPx / minTotal) * 0.98));
+      const gMin2 = Math.max(mode === 'gloss' ? 6 : (isCjk ? 3 : 5), Math.round(gMin * denseScale));
+      const gPref2 = Math.max(gMin2, Math.round(gPref * denseScale));
+      const w2 = measureAt(denseScale, Math.max(1, Math.round(cushion * denseScale)));
+      if (w2) {
+        widths = w2;
+        sumW = widths.reduce((a, b) => a + b, 0);
+      }
+      const minTotal2 = sumW + Math.max(0, n - 1) * gMin2;
+      if (minTotal2 <= innerPx) {
+        gap = n > 1 ? Math.max(gMin2, Math.min(gPref2, (innerPx - sumW) / (n - 1))) : 0;
+        const totalPx = sumW + Math.max(0, n - 1) * gap;
+        const ideals = tokens.map((t, i) => {
+          const raw = ((t.start - s0) / sDur) * innerPx;
+          return Math.max(0, Math.min(innerPx - widths[i], raw));
+        });
+        xs = solveTimedWordPositions(ideals, widths, gap, innerPx, totalPx);
+      } else {
+        clipped = true;
+        gap = gMin2;
+        xs = [];
+        let cur = 0;
+        for (let i = 0; i < n; i++) {
+          xs.push(cur);
+          cur += widths[i] + gap;
+        }
       }
     }
+    return {xs, widths, gap, contentPx, padLeft, innerPx, denseScale, condensed, clipped};
+  }
+
+  function buildLaneBlockContent(seg, s0, s1, blockPx, info, baseRem, withFuri, rightReservePx) {
+    if (blockPx < 34) return {cls: '', styleExtra: '', dataExtra: '', inner: html(seg.text)};
+    const tokens = laneTokensForSpan(seg, s0, s1);
+    if (!tokens.length) return {cls: '', styleExtra: '', dataExtra: '', inner: ''};
+
+    const useFuri = Boolean(isCjk && withFuri);
+    const layout = solveElasticWordLayout(
+      tokens, s0, s1, blockPx, baseRem, rightReservePx || 0, 'speech',
+      (t, ctx) => {
+        const baseW = Math.ceil(ctx.measureText(t.word).width);
+        if (useFuri && Array.isArray(t.ruby)) {
+          const reading = t.ruby.map(p => p[1] || p[0] || '').join('');
+          return Math.max(baseW, Math.ceil(ctx.measureText(reading).width * 0.58));
+        }
+        return baseW;
+      }
+    );
+    if (!layout) return {cls: '', styleExtra: '', dataExtra: '', inner: html(seg.text)};
+
     const spans = [];
     for (let i = 0; i < tokens.length; i++) {
-      if (clipped && xs[i] >= innerPx) break;
+      if (layout.clipped && layout.xs[i] >= layout.innerPx) break;
       const tok = tokens[i];
       const ovColor = wordOverlapColor(tok, info);
-      const leftPct = ((pad + xs[i]) / blockPx) * 100;
+      const leftPct = ((layout.padLeft + layout.xs[i]) / layout.contentPx) * 100;
       const vAttr = tok.vid >= 0 ? ' data-v="' + tok.vid + '"' : '';
       const tipStr = wordTooltipText(tok);
       const tipAttr = tipStr ? ' title="' + html(tipStr) + '"' : '';
@@ -3332,73 +3529,53 @@ APP_JS = r"""(() => {
       );
     }
     const langAttr = doc && doc.language ? ' lang="' + html(doc.language) + '"' : '';
+    const styleExtra = layout.condensed ? ';--dense-scale:' + layout.denseScale.toFixed(3) : '';
+    const dataExtra = layout.condensed ? ' data-dense-scale="' + layout.denseScale.toFixed(2) + '"' : '';
     return {
-      cls: ' has-words' + (clipped ? ' is-clipped' : ''),
+      cls: ' has-words' + (layout.condensed ? ' is-condensed' : '') + (layout.clipped ? ' is-clipped' : ''),
+      styleExtra,
+      dataExtra,
       inner: '<div class="lane-words"' + langAttr + '>' + spans.join('') + '</div>',
     };
   }
 
-  function buildGlossBlockContent(seg, s0, s1, blockPx, ctx) {
-    const pad = 6;
-    const innerPx = blockPx - pad * 2;
+  function buildGlossBlockContent(seg, s0, s1, blockPx, baseRem, rightReservePx) {
     const allTokens = laneTokensForSpan(seg, s0, s1).filter(t => t.gloss);
-    if (!allTokens.length) return {cls: '', inner: ''};
-    if (!ctx || innerPx < 28) {
-      return {cls: '', inner: html(allTokens.map(t => t.gloss).join(' · '))};
+    if (!allTokens.length) return {cls: '', styleExtra: '', dataExtra: '', inner: ''};
+    if (blockPx < 34) {
+      return {cls: '', styleExtra: '', dataExtra: '', inner: html(allTokens.map(t => t.gloss).join(' · '))};
     }
-    const spacePx = 8;
-    const cueFor = t => {
+    const measureGloss = (t, ctx) => {
+      const gw = Math.ceil(ctx.measureText(t.gloss).width);
       const v = t.vid >= 0 ? vocabById.get(t.vid) : null;
-      return shortGrammarCue(v);
-    };
-    const measureList = list => {
-      const ws = list.map(t => {
-        const gw = Math.ceil(ctx.measureText(t.gloss).width);
-        const cue = cueFor(t);
-        const cw = cue ? Math.ceil(ctx.measureText(cue).width * 0.78) : 0;
-        return Math.max(gw, cw) + 4;
-      });
-      return {ws, total: ws.reduce((a, b) => a + b, 0) + Math.max(0, list.length - 1) * spacePx};
+      const cue = shortGrammarCue(v);
+      const cw = cue ? Math.ceil(ctx.measureText(cue).width * 0.78) : 0;
+      return Math.max(gw, cw) + 4;
     };
     let tokens = allTokens;
-    let m = measureList(tokens);
-    if (m.total > innerPx) {
-      const contentOnly = tokens.filter(t => {
+    let layout = solveElasticWordLayout(tokens, s0, s1, blockPx, baseRem, rightReservePx || 0, 'gloss', measureGloss);
+    if (layout && layout.clipped) {
+      const contentOnly = allTokens.filter(t => {
         const v = t.vid >= 0 ? vocabById.get(t.vid) : null;
         return !v || !v.role.toLowerCase().startsWith('particle');
       });
-      if (contentOnly.length) {
+      if (contentOnly.length && contentOnly.length < allTokens.length) {
         tokens = contentOnly;
-        m = measureList(tokens);
+        layout = solveElasticWordLayout(tokens, s0, s1, blockPx, baseRem, rightReservePx || 0, 'gloss', measureGloss);
       }
     }
-    const sDur = Math.max(0.001, s1 - s0);
-    let xs;
-    let clipped = false;
-    if (m.total <= innerPx) {
-      const ideals = tokens.map((t, i) => {
-        const raw = ((t.start - s0) / sDur) * innerPx;
-        return Math.max(0, Math.min(innerPx - m.ws[i], raw));
-      });
-      xs = solveTimedWordPositions(ideals, m.ws, spacePx, innerPx, m.total);
-    } else {
-      clipped = true;
-      xs = [];
-      let cur = 0;
-      for (let i = 0; i < tokens.length; i++) {
-        xs.push(cur);
-        cur += m.ws[i] + spacePx;
-      }
+    if (!layout) {
+      return {cls: '', styleExtra: '', dataExtra: '', inner: html(tokens.map(t => t.gloss).join(' · '))};
     }
     const spans = [];
     for (let i = 0; i < tokens.length; i++) {
-      if (clipped && xs[i] >= innerPx) break;
+      if (layout.clipped && layout.xs[i] >= layout.innerPx) break;
       const tok = tokens[i];
       const v = tok.vid >= 0 ? vocabById.get(tok.vid) : null;
       const cue = shortGrammarCue(v);
       const hasNuance = Boolean(v && v.note);
       const tipStr = wordTooltipText(tok) || (tok.word + ' = ' + tok.gloss);
-      const leftPct = ((pad + xs[i]) / blockPx) * 100;
+      const leftPct = ((layout.padLeft + layout.xs[i]) / layout.contentPx) * 100;
       const vAttr = tok.vid >= 0 ? ' data-v="' + tok.vid + '"' : '';
       spans.push(
         '<span class="lane-word' + (tok.vid >= 0 ? ' has-vocab' : '') + (hasNuance ? ' has-nuance' : '') + '"'
@@ -3409,8 +3586,12 @@ APP_JS = r"""(() => {
         + '</span>'
       );
     }
+    const styleExtra = layout.condensed ? ';--dense-scale:' + layout.denseScale.toFixed(3) : '';
+    const dataExtra = layout.condensed ? ' data-dense-scale="' + layout.denseScale.toFixed(2) + '"' : '';
     return {
-      cls: ' has-words' + (clipped ? ' is-clipped' : ''),
+      cls: ' has-words' + (layout.condensed ? ' is-condensed' : '') + (layout.clipped ? ' is-clipped' : ''),
+      styleExtra,
+      dataExtra,
       inner: '<div class="lane-words">' + spans.join('') + '</div>',
     };
   }
@@ -3469,27 +3650,36 @@ APP_JS = r"""(() => {
         tip: 'Slow / drawn-out pace: ' + pr.rt.toFixed(2) + '× speaker normal syllables/sec',
       });
     }
-    if (!hits.length) return '';
+    if (!hits.length) return {html: '', reservePx: 0};
     const maxB = Number(metaLabels.maxPerBlock) || 1;
     const fmt = metaLabels.format || 'words';
     const pos = metaLabels.position || 'br';
-    const badges = hits.slice(0, maxB).map(h => {
+    const shown = hits.slice(0, maxB);
+    let estPx = 8;
+    const badges = shown.map(h => {
       const txt = fmt === 'numeric' ? h.num : fmt === 'both' ? (h.word + ' ' + h.num) : h.word;
+      estPx += Math.ceil(txt.length * 6.8 + 14);
       return '<span class="tone-badge ' + h.cls + '" title="' + html(h.tip) + '">' + html(txt) + '</span>';
     }).join('');
-    return '<span class="tone-badges-wrap pos-' + html(pos) + '">' + badges + '</span>';
+    const rightSide = pos === 'br' || pos === 'tr';
+    return {
+      html: '<span class="tone-badges-wrap pos-' + html(pos) + '">' + badges + '</span>',
+      reservePx: rightSide ? estPx : 0,
+      pos,
+    };
   }
 
   function buildToneOverlay(seg, s0, s1, blockPx, spkColor, wantCurve, wantBadges) {
     if (!hasProsody) return null;
     const pr = prosodyByIndex.get(seg.index);
     if (!pr || !Array.isArray(pr.p) || !pr.p.length) return null;
-    const badgeHtml = buildMetaBadgesHtml(pr, blockPx, wantBadges);
+    const bMeta = buildMetaBadgesHtml(pr, blockPx, wantBadges);
+    const badgeHtml = bMeta.html;
     const tags = Array.isArray(pr.tg) && pr.tg.length ? ' [' + pr.tg.join(', ') + ']' : '';
     const tip = ' | pitch ' + fmtSigned(pr.md) + 'st (peak ' + fmtSigned(pr.pk) + 'st) · vol '
       + fmtSigned(pr.db) + 'dB · ' + (Number(pr.rt) || 1).toFixed(2) + '× pace' + tags;
     if (!wantCurve) {
-      return badgeHtml ? {svg: '', badge: badgeHtml, tip, hasCurve: false} : null;
+      return badgeHtml ? {svg: '', badge: badgeHtml, badgeReservePx: bMeta.reservePx, tip, hasCurve: false} : null;
     }
 
     const span = Math.max(0.01, s1 - s0);
@@ -3570,7 +3760,7 @@ APP_JS = r"""(() => {
       + '<line x1="0" y1="65" x2="1000" y2="65" stroke="rgba(255,255,255,0.28)" stroke-dasharray="14,10" stroke-width="1"/>'
       + '<polygon points="' + polyPts.join(' ') + '" fill="' + spkColor + '" fill-opacity="0.26"/>'
       + paths.join('') + '</svg>';
-    return {svg, badge: badgeHtml, tip, hasCurve: true};
+    return {svg, badge: badgeHtml, badgeReservePx: bMeta.pos === 'tr' ? bMeta.reservePx : 0, tip, hasCurve: true};
   }
 
   function buildCustomTrackBlock(seg, trk, posStyle, hasOv) {
@@ -3769,12 +3959,9 @@ APP_JS = r"""(() => {
     const c = model.colorOf(spk);
     const segs = model.bySpeaker.get(spk) || [];
     const scaleMul = isFloat ? (spkCfg.scale || 1) : (spkCfg.dockScale || 1);
-    const measurer = trackPx > 0
-      ? getLaneMeasurer((isFloat ? 0.84 : (hasStudy ? 0.9 : 0.88)) * scaleMul)
-      : null;
-    const glossMeasurer = hasStudy && trackPx > 0
-      ? getLaneMeasurer((isFloat ? 0.74 : 0.77) * scaleMul)
-      : null;
+    const speechBaseRem = (isFloat ? 0.84 : 0.88) * scaleMul;
+    const furiBaseRem = (isFloat ? 0.84 : 0.90) * scaleMul;
+    const glossBaseRem = (isFloat ? 0.74 : 0.77) * scaleMul;
     const filter = document.getElementById('transcript-filter')?.value || 'all';
     const isFiltered = !isFloat && filter === 'spk:' + spk;
     const rowCls = isFloat ? 'fc-row' : 'lane-row';
@@ -3828,6 +4015,7 @@ APP_JS = r"""(() => {
             ? buildToneOverlay(seg, s0, s1, blockPx, c.fg, hasProsody && showTone, wantBadges)
             : buildToneOverlay(seg, s0, s1, blockPx, c.fg, wantToneBg, wantBadges);
           const toneBgHtml = tone ? tone.svg + tone.badge : '';
+          const badgeReservePx = tone ? (tone.badgeReservePx || 0) : 0;
           const toneCls = tone && tone.hasCurve && kind !== 'tone' ? ' has-tone-blk' : '';
           const customBgHtml = buildCustomTrackBgHtml(seg, bg);
           const fullTitle = title + (tone ? tone.tip : '');
@@ -3840,11 +4028,12 @@ APP_JS = r"""(() => {
               );
             }
           } else if (kind === 'literal') {
-            const gc = buildGlossBlockContent(seg, s0, s1, blockPx, glossMeasurer);
+            const gc = buildGlossBlockContent(seg, s0, s1, blockPx, glossBaseRem, badgeReservePx);
             if (gc.inner) {
               blocks.push(
                 '<div class="lane-block lb-ww' + toneCls + (hasOv ? ' has-ov' : '') + gc.cls + '" data-index="' + seg.index + '"'
-                + ' style="' + posStyle + '" title="' + html(fullTitle) + '">' + toneBgHtml + customBgHtml + gc.inner + '</div>'
+                + gc.dataExtra + ' style="' + posStyle + gc.styleExtra + '" title="' + html(fullTitle) + '">'
+                + toneBgHtml + customBgHtml + gc.inner + '</div>'
               );
             }
           } else if (kind === 'es-std') {
@@ -3892,11 +4081,13 @@ APP_JS = r"""(() => {
             }
           } else {
             const withFuri = kind === 'ja-furi';
-            const content = buildLaneBlockContent(seg, s0, s1, blockPx, info, measurer, withFuri);
+            const content = buildLaneBlockContent(
+              seg, s0, s1, blockPx, info, withFuri ? furiBaseRem : speechBaseRem, withFuri, badgeReservePx
+            );
             const extraBlkCls = kind === 'ja-furi' ? ' ja-furi-blk' : kind === 'ja' ? ' ja-plain-blk' : '';
             blocks.push(
               '<div class="lane-block' + extraBlkCls + toneCls + (hasOv ? ' has-ov' : '') + content.cls + '"'
-              + ' data-index="' + seg.index + '" style="' + posStyle + '"'
+              + ' data-index="' + seg.index + '"' + content.dataExtra + ' style="' + posStyle + content.styleExtra + '"'
               + ' title="' + html(fullTitle) + '">' + toneBgHtml + customBgHtml + content.inner + '</div>'
             );
           }
@@ -3974,7 +4165,11 @@ APP_JS = r"""(() => {
     const winStart = clampWinStart(lanesWinStart, lanesWindow);
     const winDur = lanesWindow;
     lanesWinStart = winStart;
-    const trackPx = ruler.getBoundingClientRect().width || stage.getBoundingClientRect().width - 170 || 600;
+    const fullW = stage.getBoundingClientRect().width || 900;
+    const gutterEl = document.getElementById('lanes-gutter');
+    const rawGutter = gutterEl ? gutterEl.getBoundingClientRect().width : 0;
+    const measuredGutterPx = rawGutter > 40 ? rawGutter : (stageCfg.gutterPx > 0 ? stageCfg.gutterPx : Math.min(288, Math.max(200, fullW * 0.15)));
+    const trackPx = ruler.getBoundingClientRect().width || Math.max(120, fullW - measuredGutterPx);
     const outOfBuf = renderedBufStart < -9000
       || winStart < lanesBufStart + winDur * 0.18
       || winStart > lanesBufStart + winDur * 1.82;
@@ -4030,7 +4225,7 @@ APP_JS = r"""(() => {
     stage.classList.remove('all-floating');
     document.getElementById('lanes-ruler-row').hidden = stageCfg.timerPos === 'hidden';
 
-    const fullW = stage.getBoundingClientRect().width || 900;
+    const deckFullW = stage.getBoundingClientRect().width || fullW || 900;
     body.innerHTML = dockedSpks.map((spk, di) => {
       const sc = speakerConfigs[spk];
       const c = model.colorOf(spk);
@@ -4038,7 +4233,9 @@ APP_JS = r"""(() => {
       const deckW = isNarrow ? sc.dockWidth + '%' : '100%';
       const mLeft = isNarrow ? (sc.dockAlign === 'center' ? 'auto' : sc.dockAlign === 'right' ? 'auto' : '0') : '0';
       const mRight = isNarrow ? (sc.dockAlign === 'center' ? 'auto' : sc.dockAlign === 'left' ? 'auto' : '0') : '0';
-      const estTrackPx = Math.max(120, fullW * (sc.dockWidth / 100) - (sc.showLabel ? 170 : 0));
+      const estTrackPx = (!isNarrow && sc.showLabel && trackPx > 80)
+        ? trackPx
+        : Math.max(120, deckFullW * (sc.dockWidth / 100) - (sc.showLabel ? measuredGutterPx : 0));
       const rowsHtml = buildSpeakerRowsHtml(spk, sc, lanesBufStart, lanesBufDur, winDur, estTrackPx, rData.gridHtml, rData.bandsHtml, false);
       const miniRuler = isNarrow && stageCfg.timerPos !== 'hidden'
         ? '<div class="deck-mini-ruler"><div class="lanes-gutter"><span class="live-clock">' + clock(currentTime()) + '</span></div>'
@@ -4138,7 +4335,11 @@ APP_JS = r"""(() => {
       const winDur = sc.windowSec > 0 ? sc.windowSec : Math.min(FLOAT_WINDOW_MAX, Math.max(4, lanesWindow));
       const prev = floatRenderState.get(spk);
       const cardPx = Math.max(170, stageW * (sc.w / 100));
-      const trackPx = Math.max(100, cardPx - (sc.showLabel ? 98 : 0));
+      const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 15;
+      const liveFcTrack = card.querySelector('.fc-ruler')?.getBoundingClientRect().width || 0;
+      const trackPx = liveFcTrack > 80
+        ? liveFcTrack
+        : Math.max(100, cardPx - (sc.showLabel ? Math.round(8.8 * rootPx) : 0));
 
       let winStart = prev ? prev.winStart : clampWinStart(t - winDur * scrollCfg.landAt, winDur);
       let anim = prev ? prev.anim : null;
@@ -4319,11 +4520,47 @@ APP_JS = r"""(() => {
     if (!hoveredIndices) paintLanesStatus(time);
   }
 
+  function visibleDensityStats() {
+    const body = document.getElementById('lanes-body');
+    const stats = {total: 0, condensed: 0, clipped: 0, minScale: 1};
+    if (!body || !model) return stats;
+    const w0 = lanesWinStart;
+    const w1 = lanesWinStart + lanesWindow;
+    body.querySelectorAll('.lane-block.has-words[data-index]').forEach(el => {
+      const seg = model.byIndex.get(Number(el.dataset.index));
+      if (!seg || seg.end <= w0 || seg.start >= w1) return;
+      stats.total += 1;
+      if (el.classList.contains('is-condensed')) {
+        stats.condensed += 1;
+        const ds = Number(el.dataset.denseScale) || 1;
+        if (ds < stats.minScale) stats.minScale = ds;
+      }
+      if (el.classList.contains('is-clipped')) stats.clipped += 1;
+    });
+    if (typeof window !== 'undefined') window.__ovLayoutStats = stats;
+    return stats;
+  }
+  function tighterWindowStep(cur) {
+    const steps = [6, 8, 10, 12, 20, 30, 60];
+    for (let i = steps.length - 1; i >= 0; i--) {
+      if (steps[i] < cur) return steps[i];
+    }
+    return 6;
+  }
   function paintLanesStatus(time) {
     const status = document.getElementById('lanes-status');
     if (!status || !model) return;
+    const dens = visibleDensityStats();
+    let densHtml = '';
+    if (lanesWindow > 6 && (dens.clipped > 0 || (dens.total >= 2 && dens.condensed / dens.total >= 0.45))) {
+      const nextW = tighterWindowStep(lanesWindow);
+      const lbl = dens.clipped > 0
+        ? (dens.clipped + ' clipped · try ' + nextW + 's Window')
+        : (dens.condensed + ' tight turns · try ' + nextW + 's Window');
+      densHtml = '<button type="button" class="density-hint" data-try-win="' + nextW + '" title="Switch timeline zoom to ' + nextW + 's for more word room">' + html(lbl) + '</button>';
+    }
     if (!showBadges) {
-      status.innerHTML = '';
+      status.innerHTML = densHtml;
       return;
     }
     const t = time != null ? time : currentTime();
@@ -4332,10 +4569,10 @@ APP_JS = r"""(() => {
       const ov = model.overlapSpans[ovIdx];
       const dur = Math.max(0.1, ov.end - ov.start);
       const who = [...ov.speakers].map(s => '<strong style="color:' + model.colorOf(s).fg + '">' + html(spkDisplay(s)) + '</strong>').join(' + ');
-      status.innerHTML = '<span class="ov-badge">∥ ' + (ovIdx + 1) + '/' + model.overlapSpans.length + ' · ' + dur.toFixed(1) + 's</span>' + who;
+      status.innerHTML = '<span class="ov-badge">∥ ' + (ovIdx + 1) + '/' + model.overlapSpans.length + ' · ' + dur.toFixed(1) + 's</span>' + who + densHtml;
       return;
     }
-    status.textContent = model.overlapSpans.length + ' overlaps';
+    status.innerHTML = html(model.overlapSpans.length + ' overlaps') + densHtml;
   }
 
   function applyMinimapState() {
@@ -6204,8 +6441,43 @@ APP_JS = r"""(() => {
         stageCfg.handlesMode = order[(order.indexOf(stageCfg.handlesMode) + 1) % order.length];
         saveStageCfg();
         applyHandlesMode();
+      } else if (ev.key === '[') {
+        ev.preventDefault();
+        stepPlaybackSpeed(-1);
+      } else if (ev.key === ']') {
+        ev.preventDefault();
+        stepPlaybackSpeed(1);
+      } else if (ev.key === '\\') {
+        ev.preventDefault();
+        setPlaybackSpeed(1.0, true);
       }
     });
+
+    for (const [dId, vId, uId] of [['speed-down', 'speed-val', 'speed-up'], ['hud-speed-down', 'hud-speed-val', 'hud-speed-up']]) {
+      const d = document.getElementById(dId);
+      const v = document.getElementById(vId);
+      const u = document.getElementById(uId);
+      if (d) d.onclick = () => stepPlaybackSpeed(-1);
+      if (v) v.onclick = () => setPlaybackSpeed(1.0, true);
+      if (u) u.onclick = () => stepPlaybackSpeed(1);
+    }
+    syncSpeedUi();
+
+    const lanesStatusEl = document.getElementById('lanes-status');
+    if (lanesStatusEl) {
+      lanesStatusEl.addEventListener('click', ev => {
+        const btn = ev.target.closest('button[data-try-win]');
+        if (!btn) return;
+        const nextW = Number(btn.dataset.tryWin) || 8;
+        lanesWindow = nextW;
+        winSel.value = String(nextW);
+        localStorage.setItem('ovpub.window', String(nextW));
+        cancelAllPageAnims();
+        lanesWinStart = clampWinStart(currentTime() - lanesWindow * scrollCfg.landAt, lanesWindow);
+        renderLanesWindow(true);
+        renderAllFloatCards(true);
+      });
+    }
 
     // Toolbar controls
     document.getElementById('transcript-search').addEventListener('input', paintTranscript);
@@ -6588,6 +6860,12 @@ def _index_html(
   <div class="top-row">
     <h1 id="vid-title">{html.escape(title)}</h1>
     <div class="top-nav">
+      <span class="speed-ctrl" id="speed-ctrl">
+        <button type="button" id="speed-down" title="Slower (−5%)  [">−5%</button>
+        <button type="button" class="speed-val" id="speed-val" title="Reset speed to 100%  \\">100%</button>
+        <button type="button" id="speed-up" title="Faster (+5%)  ]">+5%</button>
+      </span>
+      <span class="sep">·</span>
       {back}<a id="yt-orig-link" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube</a>
       <span class="sep">·</span>
       <button type="button" id="copy-link-btn">Copy link @ time</button>
@@ -6609,6 +6887,11 @@ def _index_html(
     <div class="stage-float-layer" id="stage-float-layer"></div>
     <div class="stage-win-resize" id="stage-win-resize" title="Drag to adjust video stage height"></div>
     <div class="fs-corner-hud" id="fs-corner-hud" hidden>
+      <span class="speed-ctrl">
+        <button type="button" id="hud-speed-down" title="Slower (−5%)">−5%</button>
+        <button type="button" class="speed-val" id="hud-speed-val" title="Reset speed to 100%">100%</button>
+        <button type="button" id="hud-speed-up" title="Faster (+5%)">+5%</button>
+      </span>
       <button type="button" id="hud-layout-btn">Layout</button>
       <button type="button" id="hud-exit-fs">Exit (F)</button>
     </div>
@@ -6642,6 +6925,7 @@ def _index_html(
           <label>Window
             <select id="lanes-window">
               <option value="6">6s</option>
+              <option value="8">8s</option>
               <option value="10"{sel10}>10s</option>
               <option value="12">12s</option>
               <option value="20"{sel20}>20s</option>
