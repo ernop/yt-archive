@@ -892,6 +892,61 @@ class ExportOverlapPageTests(unittest.TestCase):
         self.assertEqual(len(doc["vocab"]), 2)
         self.assertEqual(doc["vocab"][1]["role"], "verb, volitional")
 
+    def test_refuses_unembeddable_youtube_video(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "data"
+            vid = "unembed1234"
+            folder = data_dir / vid
+            cond = folder / "_condensed"
+            cond.mkdir(parents=True)
+            (folder / "archive.json").write_text(
+                json.dumps({"id": vid, "title": "Blocked Embed Demo", "duration": 10.0}),
+                encoding="utf-8",
+            )
+            (folder / f"demo-{vid}.info.json").write_text(
+                json.dumps({"id": vid, "playable_in_embed": False}),
+                encoding="utf-8",
+            )
+            (cond / "transcript.json").write_text(
+                json.dumps(
+                    {
+                        "video_id": vid,
+                        "language": "en",
+                        "duration": 10.0,
+                        "segments": [
+                            {"index": 0, "start": 0.5, "end": 3.0, "speaker": "Host", "text": "Hello world."},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            out_dir = Path(tmp) / "out"
+            res = subprocess.run(
+                [sys.executable, str(SCRIPT), vid, str(out_dir), "--data", str(data_dir)],
+                capture_output=True,
+                text=True,
+            )
+            self.assertNotEqual(res.returncode, 0)
+            self.assertIn("playable_in_embed=false", res.stderr)
+
+            res_ok = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    vid,
+                    str(out_dir),
+                    "--data",
+                    str(data_dir),
+                    "--allow-unembeddable",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_ok.returncode, 0, res_ok.stderr)
+            app_js = (out_dir / "app.js").read_text(encoding="utf-8")
+            self.assertIn("addEventListener', ['onError']", app_js)
+            self.assertIn("code === 101 || code === 150", app_js)
+
 
 if __name__ == "__main__":
     unittest.main()

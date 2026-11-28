@@ -50,6 +50,23 @@ def _read_chapters(data_dir: Path, video_id: str) -> list[dict]:
     return []
 
 
+def _check_embeddable(data_dir: Path, video_id: str, *, allow_unembeddable: bool = False) -> None:
+    if allow_unembeddable:
+        return
+    folder = video_dir(data_dir, video_id)
+    for info_file in sorted(folder.glob("*.info.json")):
+        try:
+            raw = json.loads(info_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if raw.get("playable_in_embed") is False:
+            raise ValueError(
+                f"YouTube video {video_id!r} has embedding disabled (playable_in_embed=false in "
+                f"{info_file.name}); a YouTube iframe page cannot play it. Pick an embeddable video "
+                "or pass --allow-unembeddable explicitly."
+            )
+
+
 def _compact_transcript(data_dir: Path, video_id: str) -> dict:
     tpath = transcript_json_path(data_dir, video_id)
     if not tpath.is_file():
@@ -3004,6 +3021,7 @@ APP_JS = r"""(() => {
       );
       postYT('addEventListener', ['onStateChange']);
       postYT('addEventListener', ['onPlaybackRateChange']);
+      postYT('addEventListener', ['onError']);
     }
     iframe.addEventListener('load', () => {
       ping();
@@ -3069,6 +3087,21 @@ APP_JS = r"""(() => {
         if (playing && !rafId) rafId = requestAnimationFrame(tick);
         if (!playing && rafId && !hasActivePageAnim()) { cancelAnimationFrame(rafId); rafId = 0; }
         syncAll(false);
+      } else if (msg.event === 'onError') {
+        const code = Number(msg.info);
+        if ((code === 101 || code === 150) && iframe && iframe.parentElement) {
+          let banner = iframe.parentElement.querySelector('.yt-embed-error');
+          if (!banner) {
+            banner = document.createElement('div');
+            banner.className = 'yt-embed-error';
+            banner.style.cssText = 'position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:18px;text-align:center;background:rgba(7,8,10,0.92);color:#fff;';
+            iframe.parentElement.appendChild(banner);
+          }
+          banner.innerHTML = '<strong>YouTube embedding is disabled for this video (error ' + code + ').</strong>'
+            + '<span style="color:#b8c0cc;font-size:13px">The uploader blocked embedded playback on external sites.</span>'
+            + '<a href="https://www.youtube.com/watch?v=' + encodeURIComponent(videoId) + '" target="_blank" rel="noopener" '
+            + 'style="color:#7cc4ff;text-decoration:underline;font-size:13px">Open on YouTube</a>';
+        }
       }
     });
   }
@@ -7305,8 +7338,10 @@ def export_page(
     back_url: str = "",
     back_label: str = "home",
     allow_missing_english: bool = False,
+    allow_unembeddable: bool = False,
 ) -> dict:
     video_id = parse_video_id(video_id)
+    _check_embeddable(data_dir, video_id, allow_unembeddable=allow_unembeddable)
     compact = _compact_transcript(data_dir, video_id)
     if title.strip():
         compact["video_title"] = compact["title"]
@@ -7425,6 +7460,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Allow exporting a non-English transcript without Word-by-word English and Translated English study layers",
     )
+    ap.add_argument(
+        "--allow-unembeddable",
+        action="store_true",
+        help="Allow exporting even when info.json reports playable_in_embed=false",
+    )
     args = ap.parse_args(argv)
     info = export_page(
         args.data.expanduser().resolve(),
@@ -7443,6 +7483,7 @@ def main(argv: list[str] | None = None) -> int:
         back_url=args.back_url,
         back_label=args.back_label,
         allow_missing_english=args.allow_missing_english,
+        allow_unembeddable=args.allow_unembeddable,
     )
     print(json.dumps(info, indent=2))
     return 0
