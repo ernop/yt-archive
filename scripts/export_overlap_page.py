@@ -1006,6 +1006,17 @@ html.handles-hidden .gutter-rz { display: none; }
   border: 1px dashed var(--spk-color, #7cc4ff); background: var(--spk-bg, rgba(124, 196, 255, 0.14));
   opacity: .72; pointer-events: auto; z-index: 2; cursor: pointer;
 }
+.lane-pulse.has-lbl {
+  border-style: solid; border-color: rgba(255, 133, 162, 0.72);
+  background: rgba(255, 133, 162, 0.18); opacity: .95; overflow: visible; z-index: 3;
+}
+.lane-pulse .pulse-lbl {
+  position: absolute; left: 2px; top: 50%; transform: translateY(-50%);
+  white-space: nowrap; font-size: .68rem; font-weight: 700; line-height: 1.1;
+  padding: .1rem .34rem; border-radius: 999px;
+  background: rgba(24, 14, 22, 0.9); border: 1px solid rgba(255, 133, 162, 0.62);
+  color: #ffc2d4; pointer-events: none;
+}
 .lane-word.has-vocab { cursor: pointer; }
 .word-inspector {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .65rem;
@@ -1849,6 +1860,11 @@ APP_JS = r"""(() => {
           speakerOrder = order;
         }
         const saved = raw.configs || {};
+        const prevKnownTracks = new Set(Array.isArray(raw.knownTracks) ? raw.knownTracks : []);
+        const newDefaultTracks = CUSTOM_TRACKS
+          .filter(t => t.defaultOn && !prevKnownTracks.has(t.id))
+          .map(t => 'track:' + t.id);
+        const hadPulses = Boolean(raw.hadPulses);
         for (const spk of order) {
           const sc = saved[spk];
           if (!sc || typeof sc !== 'object') continue;
@@ -1859,6 +1875,16 @@ APP_JS = r"""(() => {
             for (const entry of sc.rows) {
               const nr = normRowEntry(entry, spk, sc);
               if (nr && !seenK.has(nr.kind)) { seenK.add(nr.kind); rows.push(nr); }
+            }
+          }
+          if (!hadPulses && (model?.pulsesBySpeaker?.get(spk) || []).length) {
+            const prim = rows.find(r => isPrimaryStreamKind(r.kind));
+            if (prim && !prim.bg.includes('pulses')) prim.bg.push('pulses');
+          }
+          for (const tk of newDefaultTracks) {
+            if (STREAM_MAP.has(tk) && !seenK.has(tk)) {
+              seenK.add(tk);
+              rows.push({kind: tk, bg: []});
             }
           }
           cfgs[spk] = {
@@ -1887,7 +1913,11 @@ APP_JS = r"""(() => {
     speakerConfigs = cfgs;
   }
   function saveSpeakerConfigs() {
-    localStorage.setItem(spkStorageKey(), JSON.stringify({order: speakerOrder, configs: speakerConfigs}));
+    const knownTracks = CUSTOM_TRACKS.map(t => t.id);
+    const hadPulses = Boolean(doc && Array.isArray(doc.pulses) && doc.pulses.length);
+    localStorage.setItem(spkStorageKey(), JSON.stringify({
+      order: speakerOrder, configs: speakerConfigs, knownTracks, hadPulses,
+    }));
   }
   function clampNum(v, lo, hi, fallback) {
     const n = Number(v);
@@ -3157,6 +3187,8 @@ APP_JS = r"""(() => {
       start: Number(p[0]),
       end: Number(p[1]),
       speaker: spks[p[2]] || '',
+      label: p[3] ? String(p[3]) : '',
+      note: p[4] ? String(p[4]) : '',
     }));
     return {
       video_id: raw.video_id,
@@ -4144,9 +4176,13 @@ APP_JS = r"""(() => {
         const left = ((p0 - bufStart) / bufDur) * 100;
         const width = Math.max(0.14, ((p1 - p0) / bufDur) * 100);
         const dur = (p.end - p.start).toFixed(1);
-        return '<div class="lane-pulse" data-t="' + p.start + '" style="left:' + left.toFixed(3)
+        const tip = p.label
+          ? (spkDisplay(spk) + ': ' + p.label + (p.note ? ' — ' + p.note : '') + ' (' + dur + 's)')
+          : (spkDisplay(spk) + ' vocal reaction / backchannel (' + dur + 's)');
+        const lbl = p.label ? '<span class="pulse-lbl">' + html(p.label) + '</span>' : '';
+        return '<div class="lane-pulse' + (p.label ? ' has-lbl' : '') + '" data-t="' + p.start + '" style="left:' + left.toFixed(3)
           + '%;width:' + width.toFixed(3) + '%;--spk-color:' + c.fg + ';--spk-bg:' + c.bg + '"'
-          + ' title="' + html(spk + ' vocal overlap / backchannel (' + dur + 's)') + '"></div>';
+          + ' title="' + html(tip) + '">' + lbl + '</div>';
       }).join('') : '';
 
       const spkName = spkDisplay(spk);
@@ -7256,11 +7292,19 @@ def _merge_overlaps_into_compact(compact: dict, ov_doc: dict) -> None:
             for ov in ov_doc["acoustic_overlaps"]
         ]
     if ov_doc.get("vocal_pulses"):
-        compact["pulses"] = [
-            [round(float(p["start"]), 2), round(float(p["end"]), 2), spk_idx[p["speaker"]]]
-            for p in ov_doc["vocal_pulses"]
-            if p.get("speaker") in spk_idx
-        ]
+        pulses_out = []
+        for p in ov_doc["vocal_pulses"]:
+            if p.get("speaker") not in spk_idx:
+                continue
+            row = [round(float(p["start"]), 2), round(float(p["end"]), 2), spk_idx[p["speaker"]]]
+            lbl = str(p.get("label") or "").strip()
+            note = str(p.get("note") or "").strip()
+            if lbl or note:
+                row.append(lbl)
+                if note:
+                    row.append(note)
+            pulses_out.append(row)
+        compact["pulses"] = pulses_out
 
 
 def _load_speaker_names(spec: str) -> dict[str, str]:

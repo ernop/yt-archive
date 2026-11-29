@@ -947,6 +947,108 @@ class ExportOverlapPageTests(unittest.TestCase):
             self.assertIn("addEventListener', ['onError']", app_js)
             self.assertIn("code === 101 || code === 150", app_js)
 
+    def test_labeled_vocal_pulses_and_audio_pragmatics_builder(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location(
+            "build_audio_pragmatics", ROOT / "scripts" / "build_audio_pragmatics.py"
+        )
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        tr_doc = {
+            "video_id": "esdemo12345",
+            "language": "es",
+            "duration": 18.0,
+            "speakers": ["Host A", "Host B"],
+            "segments": [
+                {"index": 0, "start": 1.0, "end": 5.0, "speaker": "Host A", "text": "Uf, qué duro es esto."},
+                {"index": 1, "start": 5.4, "end": 9.2, "speaker": "Host B", "text": "Sí, claro, facilísimo."},
+            ],
+        }
+        ov_in = {
+            "acoustic_overlaps": [{"start": 4.8, "end": 5.6, "speakers": ["Host A", "Host B"]}],
+            "vocal_pulses": [{"start": 5.1, "end": 5.4, "speaker": "Host B"}],
+        }
+
+        def fake_extract(_soundtrack, _start, _dur, _tmp, _tag):
+            return b"FAKE_MP3"
+
+        def fake_ask(_key, _model, _sys, _usr, _mp3):
+            return (
+                {
+                    "turns": [
+                        {"i": 0, "nonlexical": "breathy sigh (uf)", "speech_act": "venting frustration", "tone": "exasperated but fond"},
+                        {"i": 1, "nonlexical": "dry chuckle", "speech_act": "teasing comeback", "tone": "deadpan sarcasm"},
+                    ],
+                    "pulses": [{"p": 0, "label": "scoff (pff)", "note": "playful disbelief"}],
+                    "extra_reactions": [
+                        {"t_offset": 9.3, "dur": 0.4, "speaker": "Host A", "label": "soft chuckle", "note": "acknowledging the joke"}
+                    ],
+                },
+                180,
+                320,
+                95,
+            )
+
+        tracks_doc, ov_out, stats = mod.build_audio_pragmatics(
+            tr_doc,
+            Path("/dev/null"),
+            api_key="sk-test",
+            overlaps_doc=ov_in,
+            ask_fn=fake_ask,
+            extract_fn=fake_extract,
+        )
+        self.assertEqual(stats["segments_annotated"], 2)
+        self.assertEqual(stats["turns_with_nonlexical"], 2)
+        self.assertEqual(stats["pulses_labeled"], 2)
+        self.assertEqual(tracks_doc["segments"]["0"]["nonlexical"], "breathy sigh (uf)")
+        self.assertEqual(tracks_doc["segments"]["1"]["tone"], "deadpan sarcasm")
+        self.assertEqual(ov_out["vocal_pulses"][0]["label"], "scoff (pff)")
+        self.assertEqual(ov_out["vocal_pulses"][1]["label"], "soft chuckle")
+
+        # Verify export_overlap_page preserves labeled pulses + audio tracks cleanly
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = Path(tmp) / "data"
+            vid = "esdemo12345"
+            folder = data_dir / vid
+            cond = folder / "_condensed"
+            cond.mkdir(parents=True)
+            (folder / "archive.json").write_text(
+                json.dumps({"id": vid, "title": "Spanish Audio Pragmatics Demo", "duration": 18.0}),
+                encoding="utf-8",
+            )
+            (cond / "transcript.json").write_text(json.dumps(tr_doc), encoding="utf-8")
+            tr_p = Path(tmp) / "tracks.json"
+            ov_p = Path(tmp) / "overlaps.json"
+            tr_p.write_text(json.dumps(tracks_doc), encoding="utf-8")
+            ov_p.write_text(json.dumps(ov_out), encoding="utf-8")
+            out_dir = Path(tmp) / "out"
+            res = subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPT),
+                    vid,
+                    str(out_dir),
+                    "--data",
+                    str(data_dir),
+                    "--tracks",
+                    str(tr_p),
+                    "--overlaps",
+                    str(ov_p),
+                    "--allow-missing-english",
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            exported = json.loads((out_dir / "transcript.json").read_text(encoding="utf-8"))
+            self.assertEqual(exported["pulses"][0][3], "scoff (pff)")
+            self.assertEqual(exported["pulses"][0][4], "playful disbelief")
+            self.assertEqual(exported["pulses"][1][3], "soft chuckle")
+            self.assertEqual(len(exported["tracks"]), 3)
+            self.assertIn("pulse-lbl", (out_dir / "app.js").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()

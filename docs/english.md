@@ -147,6 +147,30 @@ English** is missing, export fails loudly rather than silently writing a
 single-layer viewer. Pass `--allow-missing-english` only for a deliberate
 raw-only export.
 
+## Native-audio paralinguistic & pragmatics pass (`scripts/build_audio_pragmatics.py`)
+
+Whisper drops sighs, chuckles, scoffs, gasps, *aizuchi* backchannels, and vocal
+delivery cues like deadpan sarcasm or smile-voice. `scripts/build_audio_pragmatics.py`
+slices `soundtrack.mp3` into overlapping 50 s mono MP3 windows paired with the
+anchored turn IDs and any diarized `vocal_pulses`, and sends both audio and
+anchored timing to OpenAI's native-audio model (`gpt-audio-1.5` via plain HTTPS
+using `settings.json`). It writes two files consumed by
+`scripts/export_overlap_page.py`:
+
+- `audio_tracks.json` (`--tracks`): three per-turn tracks — **Non-lexical
+  reactions**, **Speech act & discourse**, and **Tone, register & irony**.
+- `audio_overlaps.json` (`--overlaps`): preserves `acoustic_overlaps`, labels
+  diarized `vocal_pulses` with heard reactions (rendered as pills on the
+  timeline), and adds standalone gap reactions.
+
+```sh
+.venv/bin/python scripts/build_audio_pragmatics.py <video_id> \
+  [--overlaps overlaps.json] [--context "..."]
+.venv/bin/python scripts/export_overlap_page.py <video_id> <out_dir> \
+  --tracks data/<video_id>/_condensed/audio_tracks.json \
+  --overlaps data/<video_id>/_condensed/audio_overlaps.json
+```
+
 ## Diarization unification notes (open, 2026-11-25)
 
 Today this repo carries two diarization backends: `yt_archive/multitalker.py`
