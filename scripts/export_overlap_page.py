@@ -3666,7 +3666,7 @@ APP_JS = r"""(() => {
     return (v >= 0 ? '+' : '') + v.toFixed(1);
   }
   function buildMetaBadgesHtml(pr, blockPx, allowBadges) {
-    if (!pr || !metaLabels.enabled || !allowBadges || blockPx < 64) return '';
+    if (!pr || !metaLabels.enabled || !allowBadges || blockPx < 64) return {html: '', reservePx: 0};
     const sens = metaLabels.sensitivity || 'normal';
     const th = sens === 'strict'
       ? {fal: 13.0, hiPk: 8.5, hiSl: 4.0, lo: -5.0, loud: 10.5, quiet: -8.5, fast: 1.65, slow: 0.52}

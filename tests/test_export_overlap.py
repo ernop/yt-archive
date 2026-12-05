@@ -1047,7 +1047,11 @@ class ExportOverlapPageTests(unittest.TestCase):
             self.assertEqual(exported["pulses"][0][4], "playful disbelief")
             self.assertEqual(exported["pulses"][1][3], "soft chuckle")
             self.assertEqual(len(exported["tracks"]), 3)
-            self.assertIn("pulse-lbl", (out_dir / "app.js").read_text(encoding="utf-8"))
+            app_js = (out_dir / "app.js").read_text(encoding="utf-8")
+            self.assertIn("pulse-lbl", app_js)
+            # Regression: short blocks (<64px) must return {html: '', reservePx: 0}, never a bare string whose .html is undefined
+            self.assertNotIn("blockPx < 64) return '';", app_js)
+            self.assertIn("blockPx < 64) return {html: '', reservePx: 0};", app_js)
 
 
 if __name__ == "__main__":
