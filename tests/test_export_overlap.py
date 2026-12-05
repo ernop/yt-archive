@@ -1053,6 +1053,45 @@ class ExportOverlapPageTests(unittest.TestCase):
             self.assertNotIn("blockPx < 64) return '';", app_js)
             self.assertIn("blockPx < 64) return {html: '', reservePx: 0};", app_js)
 
+    def test_speaker_lock_mode_default_on_and_sync_hooks(self):
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("export_overlap_page", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        html = mod._index_html(
+            title="Lock Demo",
+            back_url="/",
+            back_label="Home",
+            css_hash="abc123",
+            js_hash="def456",
+            has_study=True,
+            prosody_url="prosody.json",
+        )
+        self.assertIn('id="toggle-sync-speakers" aria-pressed="true"', html)
+        self.assertIn("let syncSpeakers = localStorage.getItem('ovpub.syncSpeakers') !== 'false';", mod.APP_JS)
+        for token in (
+            "function syncDisplayFrom(",
+            "function setSyncSpeakers(",
+            "function syncLockButton(",
+            "function buildLockBarHtml(",
+            'data-sync-set="true"',
+            'data-act="toggle-sync"',
+            'data-act="hide-spk"',
+        ):
+            self.assertIn(token, mod.APP_JS)
+
+        # Ensure generated app.js parses cleanly with Node
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as tf:
+            tf.write(mod.APP_JS)
+            js_path = Path(tf.name)
+        try:
+            chk = subprocess.run(["node", "--check", str(js_path)], capture_output=True, text=True)
+            self.assertEqual(chk.returncode, 0, chk.stderr)
+        finally:
+            js_path.unlink(missing_ok=True)
+
 
 if __name__ == "__main__":
     unittest.main()

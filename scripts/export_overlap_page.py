@@ -973,6 +973,18 @@ html.handles-hidden .gutter-rz { display: none; }
 }
 .ctx-tab:hover { border-color: #7cc4ff; color: #fff; }
 .ctx-tab.is-on { border-color: var(--spk-color, #7cc4ff); background: #19283e; color: #fff; }
+.ctx-lock-bar {
+  display: flex; align-items: center; gap: .38rem; padding: .48rem .9rem;
+  border-bottom: 1px solid #222b3a; background: #0c1018;
+}
+.ctx-lock-bar .ctx-chip-btn { flex: 1 1 0; text-align: center; }
+.ctx-head-pill {
+  margin-left: auto; padding: .14rem .48rem; font-size: .74rem; font-weight: 700;
+  border-radius: 5px; border: 1px solid #3a4659; background: #161d2b; color: #cbd5e1;
+  cursor: pointer; white-space: nowrap;
+}
+.ctx-head-pill:hover { background: #222e44; border-color: #7cc4ff; color: #fff; }
+.ctx-head-pill + .ctx-head-close { margin-left: .25rem; }
 .ctx-mode-list { display: flex; flex-direction: column; gap: .42rem; padding: .35rem .9rem .45rem; }
 .ctx-mode-card {
   display: block; width: 100%; text-align: left; padding: .55rem .75rem;
@@ -1284,6 +1296,8 @@ APP_JS = r"""(() => {
   let showAnnotations = false;
   let splitView = localStorage.getItem('ovpub.split') !== 'false';
   let autoScroll = localStorage.getItem('ovpub.autoScroll') !== 'false';
+  let syncSpeakers = localStorage.getItem('ovpub.syncSpeakers') !== 'false';
+  let lastEditedSpeaker = '';
 
   // Stage & monitor layout settings (persisted globally)
   const DEFAULT_STAGE_CFG = {
@@ -1695,7 +1709,9 @@ APP_JS = r"""(() => {
       out.push({id: 'tone', label: 'Tone wave', short: 'Tone wave'});
       out.push({id: 'badges', label: 'Emphasis labels', short: 'Labels'});
     }
-    if (spk && (model?.pulsesBySpeaker?.get(spk) || []).length) {
+    const anyPulses = Boolean(doc && Array.isArray(doc.pulses) && doc.pulses.length);
+    const spkPulses = Boolean(spk && (model?.pulsesBySpeaker?.get(spk) || []).length);
+    if ((syncSpeakers || !spk) ? anyPulses : spkPulses) {
       out.push({id: 'pulses', label: 'Vocal reactions', short: 'Reactions'});
     }
     if (seedAnnotations.length || (annState.added && annState.added.length)) {
@@ -1712,7 +1728,9 @@ APP_JS = r"""(() => {
   function defaultBgForPrimary(spk) {
     const bg = [];
     if (hasProsody) { bg.push('tone'); bg.push('badges'); }
-    if (spk && (model?.pulsesBySpeaker?.get(spk) || []).length) bg.push('pulses');
+    const anyPulses = Boolean(doc && Array.isArray(doc.pulses) && doc.pulses.length);
+    const spkPulses = Boolean(spk && (model?.pulsesBySpeaker?.get(spk) || []).length);
+    if (syncSpeakers ? anyPulses : spkPulses) bg.push('pulses');
     return bg;
   }
   function normRowEntry(entry, spk, legacyFlags) {
@@ -1769,7 +1787,7 @@ APP_JS = r"""(() => {
     const out = [];
     if (hasStudy && doc && doc.language === 'es') {
       const hasEn = STREAM_MAP.has('en');
-      if (model.speakers.length >= 4) {
+      if (!syncSpeakers && model.speakers.length >= 4) {
         let primary = model.speakers[0];
         let maxCnt = -1;
         for (const s of model.speakers) {
@@ -1906,6 +1924,18 @@ APP_JS = r"""(() => {
           };
         }
         speakerConfigs = cfgs;
+        // If user already had saved per-speaker differences from before Lock existed
+        // and hasn't explicitly chosen a Lock setting yet, preserve their custom diff.
+        if (localStorage.getItem('ovpub.syncSpeakers') === null && speakerOrder.length > 1) {
+          const vis = speakerOrder.filter(s => cfgs[s]?.visible);
+          const checkList = vis.length >= 2 ? vis : speakerOrder;
+          const sigs = new Set(checkList.map(s => JSON.stringify({
+            rows: cfgs[s].rows,
+            showLabel: cfgs[s].showLabel,
+            placement: cfgs[s].placement,
+          })));
+          if (sigs.size > 1) syncSpeakers = false;
+        }
         return;
       }
     } catch {}
@@ -1918,6 +1948,70 @@ APP_JS = r"""(() => {
     localStorage.setItem(spkStorageKey(), JSON.stringify({
       order: speakerOrder, configs: speakerConfigs, knownTracks, hadPulses,
     }));
+  }
+  function primaryTemplateSpeaker(preferredSpk) {
+    if (preferredSpk && speakerConfigs[preferredSpk]) return preferredSpk;
+    return speakerOrder.find(s => speakerConfigs[s]?.visible) || speakerOrder[0] || '';
+  }
+  function cloneRowsForSpeaker(rows, spk) {
+    const validBgs = new Set(combinableBgLayers(spk).map(b => b.id));
+    return rows.map(r => ({
+      kind: r.kind,
+      bg: (r.bg || []).filter(b => validBgs.has(b) && b !== r.kind),
+    }));
+  }
+  function syncDisplayFrom(sourceSpk, opts) {
+    if (!syncSpeakers) return;
+    const src = speakerConfigs[sourceSpk];
+    if (!src) return;
+    const syncWidth = Boolean(opts && opts.syncFloatWidth);
+    const syncPlacement = Boolean(opts && opts.syncPlacement);
+    const total = speakerOrder.length;
+    speakerOrder.forEach((s, idx) => {
+      if (s === sourceSpk) return;
+      const dst = speakerConfigs[s];
+      if (!dst) return;
+      dst.rows = cloneRowsForSpeaker(src.rows, s);
+      dst.showLabel = src.showLabel;
+      dst.timerPos = src.timerPos;
+      dst.dockScale = src.dockScale;
+      dst.dockWidth = src.dockWidth;
+      dst.dockAlign = src.dockAlign;
+      dst.scale = src.scale;
+      dst.alpha = src.alpha;
+      dst.windowSec = src.windowSec;
+      if (syncWidth) {
+        dst.w = src.w;
+        dst.x = Math.min(dst.x, 100 - dst.w);
+      }
+      if (syncPlacement) {
+        dst.placement = src.placement;
+        if (src.placement === 'float' && (!Number.isFinite(dst.w) || dst.w > 98)) {
+          const slot = defaultFloatSlot(idx, total);
+          dst.x = slot.x; dst.y = slot.y; dst.w = slot.w;
+        }
+      }
+    });
+  }
+  function syncLockButton() {
+    const btn = document.getElementById('toggle-sync-speakers');
+    if (!btn) return;
+    const multi = speakerOrder.length > 1;
+    btn.hidden = !multi;
+    btn.setAttribute('aria-pressed', String(syncSpeakers));
+    btn.textContent = syncSpeakers ? '🔒 Lock: All' : '🔓 Per speaker';
+    btn.title = syncSpeakers
+      ? 'Lock ON: edits to rows, layers, order, and style apply to all speakers together (hide/reorder speakers freely). Click to unlock per-speaker mode.'
+      : 'Unlocked: edits apply to one speaker at a time. Click to lock and sync all speakers together.';
+  }
+  function setSyncSpeakers(on, sourceSpk) {
+    syncSpeakers = Boolean(on);
+    localStorage.setItem('ovpub.syncSpeakers', String(syncSpeakers));
+    if (syncSpeakers) {
+      const tpl = primaryTemplateSpeaker(sourceSpk);
+      if (tpl) syncDisplayFrom(tpl, {syncPlacement: true});
+    }
+    refreshAllTimelines(true);
   }
   function clampNum(v, lo, hi, fallback) {
     const n = Number(v);
@@ -2160,6 +2254,7 @@ APP_JS = r"""(() => {
   function refreshAllTimelines(recalcLayout) {
     saveSpeakerConfigs();
     syncFloatButton();
+    syncLockButton();
     syncStudyToolbarButtons();
     syncDockHost();
     renderLanesWindow(true);
@@ -2177,18 +2272,20 @@ APP_JS = r"""(() => {
       ? bg
       : (isPrimaryStreamKind(kind) ? defaultBgForPrimary(spk) : (kind === 'tone' && hasProsody ? ['badges'] : []));
     cfg.rows = [...cfg.rows, {kind, bg: initBg}];
-    cfg.visible = true;
+    if (!syncSpeakers) cfg.visible = true;
+    syncDisplayFrom(spk);
     refreshAllTimelines(true);
   }
   function removeRowFromSpeaker(spk, kindOrIdx) {
     const cfg = speakerConfigs[spk];
     if (!cfg) return;
-    if (typeof kindOrIdx === 'number') {
-      cfg.rows = cfg.rows.filter((_, i) => i !== kindOrIdx);
-    } else {
-      cfg.rows = cfg.rows.filter(r => r.kind !== kindOrIdx);
-    }
+    const nextRows = typeof kindOrIdx === 'number'
+      ? cfg.rows.filter((_, i) => i !== kindOrIdx)
+      : cfg.rows.filter(r => r.kind !== kindOrIdx);
+    if (syncSpeakers && !nextRows.length) return;
+    cfg.rows = nextRows;
     if (!cfg.rows.length) cfg.visible = false;
+    syncDisplayFrom(spk);
     refreshAllTimelines(true);
   }
   function moveRowWithinSpeaker(spk, fromIdx, toIdx) {
@@ -2200,6 +2297,7 @@ APP_JS = r"""(() => {
     const [item] = next.splice(fromIdx, 1);
     next.splice(toIdx, 0, item);
     cfg.rows = next;
+    syncDisplayFrom(spk);
     refreshAllTimelines(false);
   }
   function toggleBgOnRow(spk, rowIdx, bgId) {
@@ -2209,6 +2307,7 @@ APP_JS = r"""(() => {
     if (row.kind === bgId) return;
     const nextBg = row.bg.includes(bgId) ? row.bg.filter(b => b !== bgId) : [...row.bg, bgId];
     cfg.rows[rowIdx] = {...row, bg: nextBg};
+    syncDisplayFrom(spk);
     refreshAllTimelines(true);
   }
   function mergeRowIntoAbove(spk, rowIdx) {
@@ -2221,6 +2320,7 @@ APP_JS = r"""(() => {
     const mergedBg = [...new Set([...dst.bg, src.kind, ...src.bg])].filter(b => validBgs.has(b) && b !== dst.kind);
     cfg.rows[rowIdx - 1] = {...dst, bg: mergedBg};
     cfg.rows.splice(rowIdx, 1);
+    syncDisplayFrom(spk);
     refreshAllTimelines(true);
   }
   function splitBgToOwnRow(spk, rowIdx, bgId) {
@@ -2233,14 +2333,17 @@ APP_JS = r"""(() => {
       if (carryBadges) cfg.rows[rowIdx].bg = cfg.rows[rowIdx].bg.filter(b => b !== 'badges');
       cfg.rows.splice(rowIdx + 1, 0, {kind: bgId, bg: carryBadges ? ['badges'] : []});
     }
+    syncDisplayFrom(spk);
     refreshAllTimelines(true);
   }
   function toggleRowForAllSpeakers(kind) {
     const visSpks = speakerOrder.filter(s => speakerConfigs[s]?.visible);
-    const targets = visSpks.length ? visSpks : speakerOrder;
-    const allHave = targets.length > 0 && targets.every(s => speakerHasKind(speakerConfigs[s], kind));
-    for (const s of targets) {
+    const checkTargets = visSpks.length ? visSpks : speakerOrder;
+    const applyTargets = syncSpeakers ? speakerOrder : checkTargets;
+    const allHave = checkTargets.length > 0 && checkTargets.every(s => speakerHasKind(speakerConfigs[s], kind));
+    for (const s of applyTargets) {
       const cfg = speakerConfigs[s];
+      if (!cfg) continue;
       if (allHave) {
         cfg.rows = cfg.rows.filter(r => r.kind !== kind);
         if (!cfg.rows.length) cfg.rows = [{kind: defaultPrimaryKind(), bg: defaultBgForPrimary(s)}];
@@ -2340,6 +2443,16 @@ APP_JS = r"""(() => {
     window.addEventListener('pointercancel', done);
   }
 
+  function buildLockBarHtml(srcSpk) {
+    if (speakerOrder.length <= 1) return '';
+    const srcAttr = srcSpk ? ' data-sync-src="' + html(srcSpk) + '"' : '';
+    return '<div class="ctx-lock-bar">'
+      + '<button type="button" class="ctx-chip-btn' + (syncSpeakers ? ' is-on' : '') + '" data-sync-set="true"' + srcAttr
+      + ' title="Lock ON: edit one display layout and all speakers match instantly">🔒 All speakers</button>'
+      + '<button type="button" class="ctx-chip-btn' + (!syncSpeakers ? ' is-on' : '') + '" data-sync-set="false"' + srcAttr
+      + ' title="Unlock: customize each speaker separately">Per speaker</button>'
+      + '</div>';
+  }
   function buildSpeakerTabsHtml(activeTab) {
     return '<div class="ctx-tabs">'
       + speakerOrder.map(s => {
@@ -2355,7 +2468,7 @@ APP_JS = r"""(() => {
     return openMoreSections.has(key) ? ' open' : '';
   }
 
-  // All-Speakers overview: clean, direct English checklist
+  // All-Speakers overview: unified single-template editor when Lock is ON; quick overview when Unlocked
   function renderAllSpeakersPopover(anchorX, anchorY) {
     const pop = document.getElementById('cfg-popover');
     if (!pop || !model) return;
@@ -2363,9 +2476,140 @@ APP_JS = r"""(() => {
     openPopoverKind = 'all-speakers';
     const visSpks = speakerOrder.filter(s => speakerConfigs[s]?.visible);
     const targets = visSpks.length ? visSpks : speakerOrder;
+    const tplSpk = primaryTemplateSpeaker(lastEditedSpeaker);
+    const tplCfg = tplSpk ? speakerConfigs[tplSpk] : null;
+
+    if (syncSpeakers && tplCfg && speakerOrder.length > 1) {
+      const isFloat = tplCfg.placement === 'float';
+      const bgOpts = combinableBgLayers(tplSpk);
+      const shownKinds = new Set(tplCfg.rows.map(r => r.kind));
+      const spkOpen = openMoreSections.has('lock-speakers')
+        || (!openMoreSections.has('lock-speakers:closed') && speakerOrder.length <= 4);
+
+      let out = '<div class="ctx-head" title="Drag to move"><span>Rows &amp; Speakers</span>'
+        + '<button type="button" class="ctx-head-close" data-pop-close="1">×</button></div>'
+        + buildLockBarHtml(tplSpk);
+
+      out += '<div class="ctx-sec">Rows (all speakers)</div>';
+      tplCfg.rows.forEach((row, ri) => {
+        const st = STREAM_MAP.get(row.kind);
+        const lbl = st ? st.label : row.kind;
+        const tip = st && st.tip ? ' title="' + html(st.tip) + '"' : '';
+        const lastRow = tplCfg.rows.length <= 1;
+        out += '<div class="ctx-check-row"' + tip + '>'
+          + '<label style="display:flex;align-items:center;gap:.65rem;flex:1 1 auto;min-width:0;cursor:pointer">'
+          + '<input type="checkbox" checked' + (lastRow ? ' disabled title="Keep at least one row; hide speakers individually below"' : '')
+          + ' data-sc-row="' + html(row.kind) + '" data-spk="' + html(tplSpk) + '" data-stay="all">'
+          + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(lbl) + '</span></span></label>'
+          + (tplCfg.rows.length > 1
+            ? '<span class="ctx-check-actions">'
+              + '<button type="button" class="rc-mini-btn" data-rc="up" data-spk="' + html(tplSpk) + '" data-ri="' + ri + '" data-stay="all"' + (ri <= 0 ? ' disabled' : '') + ' title="Move up">↑</button>'
+              + '<button type="button" class="rc-mini-btn" data-rc="dn" data-spk="' + html(tplSpk) + '" data-ri="' + ri + '" data-stay="all"' + (ri >= tplCfg.rows.length - 1 ? ' disabled' : '') + ' title="Move down">↓</button>'
+              + '</span>'
+            : '')
+          + '</div>';
+      });
+      for (const st of AVAILABLE_STREAMS) {
+        if (shownKinds.has(st.id)) continue;
+        out += '<label class="ctx-check-row"' + (st.tip ? ' title="' + html(st.tip) + '"' : '') + '>'
+          + '<input type="checkbox" data-sc-row="' + html(st.id) + '" data-spk="' + html(tplSpk) + '" data-stay="all">'
+          + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(st.label) + '</span></span></label>';
+      }
+
+      out += '<div class="ctx-sep"></div>'
+        + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Placement</span><span class="ctx-opt-btns">'
+        + '<button type="button" class="ctx-chip-btn' + (!isFloat ? ' is-on' : '') + '" data-sc="place" data-spk="' + html(tplSpk) + '" data-val="dock" data-stay="all">Docked</button>'
+        + '<button type="button" class="ctx-chip-btn' + (isFloat ? ' is-on' : '') + '" data-sc="place" data-spk="' + html(tplSpk) + '" data-val="float" data-stay="all">Floating</button>'
+        + '</span></div>';
+
+      if (isFloat) {
+        out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Card width</span>'
+          + '<input type="range" min="18" max="100" step="1" value="' + Math.round(tplCfg.w) + '" data-sc-rng="w" data-spk="' + html(tplSpk) + '">'
+          + '<span class="ctx-meta">' + Math.round(tplCfg.w) + '%</span></div>'
+          + '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Text size</span>'
+          + '<input type="range" min="60" max="180" step="5" value="' + Math.round(tplCfg.scale * 100) + '" data-sc-rng="scale" data-spk="' + html(tplSpk) + '">'
+          + '<span class="ctx-meta">' + Math.round(tplCfg.scale * 100) + '%</span></div>';
+      } else {
+        out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Row height</span>'
+          + '<input type="range" min="65" max="200" step="5" value="' + Math.round(tplCfg.dockScale * 100) + '" data-sc-rng="dockScale" data-spk="' + html(tplSpk) + '">'
+          + '<span class="ctx-meta">' + Math.round(tplCfg.dockScale * 100) + '%</span></div>';
+      }
+
+      if (bgOpts.length && tplCfg.rows.length) {
+        out += '<details class="ctx-more" data-more-key="spk-bg"' + moreOpenAttr('spk-bg') + '>'
+          + '<summary>Behind rows</summary><div class="ctx-more-body">';
+        tplCfg.rows.forEach((row, ri) => {
+          const availBgs = bgOpts.filter(b => b.id !== row.kind);
+          if (!availBgs.length) return;
+          const rowLbl = STREAM_MAP.get(row.kind)?.short || row.kind;
+          out += '<div class="ctx-sec">Behind ' + html(rowLbl) + '</div>';
+          for (const b of availBgs) {
+            const on = row.bg.includes(b.id);
+            out += '<label class="ctx-check-row">'
+              + '<input type="checkbox"' + (on ? ' checked' : '')
+              + ' data-sc-bg="' + html(b.id) + '" data-spk="' + html(tplSpk) + '" data-ri="' + ri + '" data-stay="all">'
+              + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(b.label) + '</span></span></label>';
+          }
+        });
+        out += '</div></details>';
+      }
+
+      out += '<details class="ctx-more" data-more-key="lock-speakers"' + (spkOpen ? ' open' : '') + '>'
+        + '<summary>Speakers (' + visSpks.length + '/' + speakerOrder.length + ')</summary><div class="ctx-more-body">';
+      speakerOrder.forEach((spk, i) => {
+        const sc = speakerConfigs[spk];
+        const c = model.colorOf(spk);
+        const name = spkDisplay(spk);
+        out += '<div class="ctx-opt-row">'
+          + '<span style="display:inline-flex;align-items:center;gap:.4rem;font-weight:700;color:' + c.fg + '">'
+          + avatarHtml(spk, 'av-xs') + html(name) + '</span>'
+          + '<span class="ctx-opt-btns">'
+          + '<button type="button" class="rc-mini-btn" data-sc="order-up" data-spk="' + html(spk) + '" data-stay="all"' + (i <= 0 ? ' disabled' : '') + ' title="Move up">↑</button>'
+          + '<button type="button" class="rc-mini-btn" data-sc="order-dn" data-spk="' + html(spk) + '" data-stay="all"' + (i >= speakerOrder.length - 1 ? ' disabled' : '') + ' title="Move down">↓</button>'
+          + '<button type="button" class="ctx-chip-btn' + (sc.visible ? ' is-on' : ' is-off') + '" data-all-act="vis" data-spk="' + html(spk) + '">'
+          + (sc.visible ? 'On' : 'Off') + '</button>'
+          + '</span></div>';
+      });
+      out += '</div></details>';
+
+      out += '<details class="ctx-more" data-more-key="spk-more"' + moreOpenAttr('spk-more') + '>'
+        + '<summary>More</summary><div class="ctx-more-body">';
+      if (isFloat) {
+        out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Opacity</span>'
+          + '<input type="range" min="45" max="98" step="2" value="' + Math.round(tplCfg.alpha * 100) + '" data-sc-rng="alpha" data-spk="' + html(tplSpk) + '">'
+          + '<span class="ctx-meta">' + Math.round(tplCfg.alpha * 100) + '%</span></div>'
+          + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Timer bar</span><span class="ctx-opt-btns">'
+          + [['inherit', 'Auto'], ['bottom', 'Bottom'], ['top', 'Top'], ['hidden', 'Off']].map(([v, lbl]) =>
+            '<button type="button" class="ctx-chip-btn' + (tplCfg.timerPos === v ? ' is-on' : '') + '" data-sc="timerPos" data-spk="' + html(tplSpk) + '" data-val="' + v + '" data-stay="all">' + lbl + '</button>'
+          ).join('') + '</span></div>';
+      } else {
+        out += '<div class="ctx-slider-row"><span class="ctx-inline-lbl">Speaker width</span>'
+          + '<input type="range" min="35" max="100" step="5" value="' + Math.round(tplCfg.dockWidth) + '" data-sc-rng="dockWidth" data-spk="' + html(tplSpk) + '">'
+          + '<span class="ctx-meta">' + Math.round(tplCfg.dockWidth) + '%</span></div>';
+        if (tplCfg.dockWidth < 100) {
+          out += '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Align</span><span class="ctx-opt-btns">'
+            + [['left', 'Left'], ['center', 'Center'], ['right', 'Right']].map(([a, lbl]) =>
+              '<button type="button" class="ctx-chip-btn' + (tplCfg.dockAlign === a ? ' is-on' : '') + '" data-sc="dockAlign" data-spk="' + html(tplSpk) + '" data-val="' + a + '" data-stay="all">' + lbl + '</button>'
+            ).join('') + '</span></div>';
+        }
+      }
+      out += '<label class="ctx-check-row">'
+        + '<input type="checkbox"' + (tplCfg.showLabel ? ' checked' : '') + ' data-sc-flag="showLabel" data-spk="' + html(tplSpk) + '">'
+        + '<span class="ctx-check-txt"><span class="ctx-check-main">Show name column</span></span></label>'
+        + '<div class="ctx-inline-bar" style="padding-top:.35rem">'
+        + '<button type="button" class="ctx-chip-btn" data-all-act="reset-all">Reset all</button>'
+        + '</div></div></details>';
+
+      pop.innerHTML = out;
+      pop.dataset.anchorX = String(anchorX);
+      pop.dataset.anchorY = String(anchorY);
+      positionFixedPopover(pop, anchorX, anchorY);
+      return;
+    }
 
     let out = '<div class="ctx-head" title="Drag to move"><span>Rows &amp; Speakers</span>'
       + '<button type="button" class="ctx-head-close" data-pop-close="1">×</button></div>'
+      + buildLockBarHtml(tplSpk)
       + buildSpeakerTabsHtml('__all__');
 
     out += '<div class="ctx-sec">Rows (all speakers)</div>';
@@ -2377,7 +2621,7 @@ APP_JS = r"""(() => {
     }
 
     out += '<details class="ctx-more" data-more-key="all-speakers"' + moreOpenAttr('all-speakers') + '>'
-      + '<summary>Speakers</summary><div class="ctx-more-body">';
+      + '<summary>Speakers (' + visSpks.length + '/' + speakerOrder.length + ')</summary><div class="ctx-more-body">';
     speakerOrder.forEach((spk, i) => {
       const sc = speakerConfigs[spk];
       const c = model.colorOf(spk);
@@ -2404,11 +2648,16 @@ APP_JS = r"""(() => {
     positionFixedPopover(pop, anchorX, anchorY);
   }
 
-  // Per-speaker settings: clean checklist, zero verbose subtitles
+  // Per-speaker settings: when Lock is ON, delegates to the unified All-speakers editor
   function renderSpeakerConfigPopover(spk, anchorX, anchorY) {
     const pop = document.getElementById('cfg-popover');
     const cfg = speakerConfigs[spk];
     if (!pop || !cfg || !model) return;
+    lastEditedSpeaker = spk;
+    if (syncSpeakers && speakerOrder.length > 1) {
+      renderAllSpeakersPopover(anchorX, anchorY);
+      return;
+    }
     closeStreamMenu();
     openPopoverKind = 'speaker:' + spk;
     const c = model.colorOf(spk);
@@ -2421,7 +2670,8 @@ APP_JS = r"""(() => {
       + avatarHtml(spk, 'av-xs')
       + '<span style="color:' + c.fg + '">' + html(name) + '</span>'
       + '<button type="button" class="ctx-head-close" data-pop-close="1">×</button></div>'
-      + buildSpeakerTabsHtml(spk);
+      + buildLockBarHtml(spk)
+      + (speakerOrder.length > 1 ? buildSpeakerTabsHtml(spk) : '');
 
     out += '<div class="ctx-sec">Rows</div>';
     const shownKinds = new Set(cfg.rows.map(r => r.kind));
@@ -2755,35 +3005,51 @@ APP_JS = r"""(() => {
     positionFixedPopover(pop, anchorX, anchorY);
   }
 
-  // Right-click menu on rows: concise, direct Show / Hide checklist (zero verbose subtitles)
+  // Right-click menu on rows: edits all speakers together when Lock is ON, or clicked speaker when Unlocked
   function renderStreamMenu(anchorX, anchorY) {
     const menu = document.getElementById('stream-ctx-menu');
     if (!menu || !ctxMenuState || !model) return;
     closeCfgPopover();
     const {hitSpk, hitKind} = ctxMenuState;
-    const sc = hitSpk ? speakerConfigs[hitSpk] : null;
+    const multi = speakerOrder.length > 1;
+    const locked = syncSpeakers && multi;
+    const editSpk = hitSpk || (locked ? primaryTemplateSpeaker() : '');
+    const sc = editSpk ? speakerConfigs[editSpk] : null;
     const spkName = hitSpk ? spkDisplay(hitSpk) : '';
     const hitRi = sc && hitKind ? sc.rows.findIndex(r => r.kind === hitKind) : -1;
     ctxMenuState.hitRi = hitRi;
 
+    const headTitle = locked
+      ? '🔒 All speakers · Rows'
+      : (hitSpk ? (spkName + ' · Rows') : 'All Speakers · Rows');
+    const lockPill = multi
+      ? '<button type="button" class="ctx-head-pill" data-act="toggle-sync"'
+        + (editSpk ? ' data-spk="' + html(editSpk) + '"' : '')
+        + ' title="' + (locked ? 'Unlock to edit only this speaker' : 'Lock and copy this layout to all speakers') + '">'
+        + (locked ? 'Unlock' : '🔒 Lock all') + '</button>'
+      : '';
+
     let out = '<div class="ctx-head" title="Drag to move">'
-      + (hitSpk ? avatarHtml(hitSpk, 'av-xs') : '')
-      + '<span>' + html(hitSpk ? (spkName + ' · Rows') : 'All Speakers · Rows') + '</span>'
+      + (!locked && hitSpk ? avatarHtml(hitSpk, 'av-xs') : '')
+      + '<span>' + html(headTitle) + '</span>'
+      + lockPill
       + '<button type="button" class="ctx-head-close" data-act="close-menu">×</button></div>';
 
     if (sc) {
+      const lastRow = locked && sc.rows.length <= 1;
       for (const st of AVAILABLE_STREAMS) {
         const checked = speakerHasKind(sc, st.id);
         out += '<label class="ctx-check-row"' + (st.tip ? ' title="' + html(st.tip) + '"' : '') + '>'
           + '<input type="checkbox"' + (checked ? ' checked' : '')
-          + ' data-ctx-row="' + html(st.id) + '" data-spk="' + html(hitSpk) + '">'
+          + (checked && lastRow ? ' disabled title="Keep at least one row; hide speakers individually"' : '')
+          + ' data-ctx-row="' + html(st.id) + '" data-spk="' + html(editSpk) + '">'
           + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(st.label) + '</span></span></label>';
       }
 
       if (hitRi >= 0) {
         const row = sc.rows[hitRi];
         const rowLabel = STREAM_MAP.get(row.kind)?.short || row.kind;
-        const bgOpts = combinableBgLayers(hitSpk).filter(b => b.id !== row.kind);
+        const bgOpts = combinableBgLayers(editSpk).filter(b => b.id !== row.kind);
         if (bgOpts.length) {
           out += '<div class="ctx-sep"></div>'
             + '<div class="ctx-sec">Behind ' + html(rowLabel) + '</div>';
@@ -2791,7 +3057,7 @@ APP_JS = r"""(() => {
             const on = row.bg.includes(b.id);
             out += '<label class="ctx-check-row">'
               + '<input type="checkbox"' + (on ? ' checked' : '')
-              + ' data-ctx-bg="' + html(b.id) + '" data-spk="' + html(hitSpk) + '" data-ri="' + hitRi + '">'
+              + ' data-ctx-bg="' + html(b.id) + '" data-spk="' + html(editSpk) + '" data-ri="' + hitRi + '">'
               + '<span class="ctx-check-txt"><span class="ctx-check-main">' + html(b.label) + '</span></span></label>';
           }
         }
@@ -2799,16 +3065,20 @@ APP_JS = r"""(() => {
           out += '<div class="ctx-sep"></div>'
             + '<div class="ctx-opt-row"><span class="ctx-opt-lbl">Move ' + html(rowLabel) + '</span>'
             + '<span class="ctx-opt-btns">'
-            + '<button type="button" class="ctx-chip-btn" data-act="row-up" data-spk="' + html(hitSpk) + '" data-ri="' + hitRi + '"' + (hitRi <= 0 ? ' disabled' : '') + '>↑ Up</button>'
-            + '<button type="button" class="ctx-chip-btn" data-act="row-dn" data-spk="' + html(hitSpk) + '" data-ri="' + hitRi + '"' + (hitRi >= sc.rows.length - 1 ? ' disabled' : '') + '>↓ Down</button>'
+            + '<button type="button" class="ctx-chip-btn" data-act="row-up" data-spk="' + html(editSpk) + '" data-ri="' + hitRi + '"' + (hitRi <= 0 ? ' disabled' : '') + '>↑ Up</button>'
+            + '<button type="button" class="ctx-chip-btn" data-act="row-dn" data-spk="' + html(editSpk) + '" data-ri="' + hitRi + '"' + (hitRi >= sc.rows.length - 1 ? ' disabled' : '') + '>↓ Down</button>'
             + '</span></div>';
         }
       }
 
       out += '<div class="ctx-sep"></div>'
-        + '<button type="button" class="ctx-item" data-act="toggle-spk-float" data-spk="' + html(hitSpk) + '">'
-        + '<span>' + (sc.placement === 'float' ? 'Dock below video' : 'Float over video') + '</span></button>'
-        + '<button type="button" class="ctx-item" data-act="open-spk-cfg" data-spk="' + html(hitSpk) + '">'
+        + '<button type="button" class="ctx-item" data-act="toggle-spk-float" data-spk="' + html(editSpk) + '">'
+        + '<span>' + (sc.placement === 'float' ? 'Dock below video' : 'Float over video') + '</span></button>';
+      if (hitSpk && multi) {
+        out += '<button type="button" class="ctx-item ctx-danger" data-act="hide-spk" data-spk="' + html(hitSpk) + '">'
+          + '<span>Hide ' + html(spkName) + '</span></button>';
+      }
+      out += '<button type="button" class="ctx-item" data-act="' + (locked ? 'open-all' : 'open-spk-cfg') + '" data-spk="' + html(editSpk) + '">'
         + '<span>More settings…</span></button>';
     } else {
       const visSpks = speakerOrder.filter(s => speakerConfigs[s]?.visible);
@@ -5568,6 +5838,18 @@ APP_JS = r"""(() => {
         return;
       }
 
+      // Lock / Per-speaker mode toggle inside Rows & Speakers popover
+      const syncBtn = ev.target.closest('button[data-sync-set]');
+      if (syncBtn) {
+        const nextLock = syncBtn.dataset.syncSet === 'true';
+        const srcSpk = syncBtn.dataset.syncSrc || primaryTemplateSpeaker(lastEditedSpeaker);
+        setSyncSpeakers(nextLock, srcSpk);
+        if (nextLock) renderAllSpeakersPopover(ax, ay);
+        else if (srcSpk && speakerConfigs[srcSpk]) renderSpeakerConfigPopover(srcSpk, ax, ay);
+        else renderAllSpeakersPopover(ax, ay);
+        return;
+      }
+
       // Tab switch inside Per-Speaker / All-Speakers Composer
       const tabBtn = ev.target.closest('button[data-tab-spk]');
       if (tabBtn) {
@@ -5592,10 +5874,16 @@ APP_JS = r"""(() => {
           speakerConfigs[spk].visible = !speakerConfigs[spk].visible;
           refreshAllTimelines(true);
         } else if (act === 'float' && spk && speakerConfigs[spk]) {
-          speakerConfigs[spk].placement = speakerConfigs[spk].placement === 'float' ? 'dock' : 'float';
-          speakerConfigs[spk].visible = true;
-          refreshAllTimelines(true);
+          const nextP = speakerConfigs[spk].placement === 'float' ? 'dock' : 'float';
+          if (syncSpeakers) setAllSpeakersPlacement(nextP);
+          else {
+            speakerConfigs[spk].placement = nextP;
+            speakerConfigs[spk].visible = true;
+            refreshAllTimelines(true);
+          }
         } else if (act === 'reset-all') {
+          syncSpeakers = true;
+          localStorage.setItem('ovpub.syncSpeakers', 'true');
           localStorage.removeItem(spkStorageKey());
           loadSpeakerConfigs();
           refreshAllTimelines(true);
@@ -5604,7 +5892,7 @@ APP_JS = r"""(() => {
         return;
       }
 
-      // Per-speaker Row Composer actions (free order ↑/↓, combine BG, merge ↑, split ↗, add/remove row)
+      // Per-speaker / Unified Row Composer actions (free order ↑/↓, combine BG, merge ↑, split ↗, add/remove row)
       const rcBtn = ev.target.closest('button[data-rc]');
       if (rcBtn && !rcBtn.disabled) {
         const act = rcBtn.dataset.rc;
@@ -5617,11 +5905,12 @@ APP_JS = r"""(() => {
         else if (act === 'split') splitBgToOwnRow(spk, ri, rcBtn.dataset.bg);
         else if (act === 'add') addRowToSpeaker(spk, rcBtn.dataset.kind);
         else if (act === 'rm') removeRowFromSpeaker(spk, ri);
-        renderSpeakerConfigPopover(spk, ax, ay);
+        if (rcBtn.dataset.stay === 'all' || syncSpeakers) renderAllSpeakersPopover(ax, ay);
+        else renderSpeakerConfigPopover(spk, ax, ay);
         return;
       }
 
-      // Per-speaker config buttons
+      // Per-speaker / Unified config buttons
       const scBtn = ev.target.closest('button[data-sc]');
       if (scBtn) {
         const spk = scBtn.dataset.spk;
@@ -5629,8 +5918,12 @@ APP_JS = r"""(() => {
         const cfg = speakerConfigs[spk];
         if (!cfg) return;
         if (act === 'place') {
-          cfg.placement = scBtn.dataset.val === 'float' ? 'float' : 'dock';
-          refreshAllTimelines(true);
+          const nextP = scBtn.dataset.val === 'float' ? 'float' : 'dock';
+          if (syncSpeakers) setAllSpeakersPlacement(nextP);
+          else {
+            cfg.placement = nextP;
+            refreshAllTimelines(true);
+          }
         } else if (act === 'order-up') {
           const i = speakerOrder.indexOf(spk);
           moveSpeakerOrder(i, i - 1);
@@ -5639,9 +5932,11 @@ APP_JS = r"""(() => {
           moveSpeakerOrder(i, i + 1);
         } else if (act === 'dockAlign') {
           cfg.dockAlign = scBtn.dataset.val;
+          syncDisplayFrom(spk);
           refreshAllTimelines(false);
         } else if (act === 'timerPos') {
           cfg.timerPos = scBtn.dataset.val;
+          syncDisplayFrom(spk);
           refreshAllTimelines(false);
         } else if (act === 'hide-spk') {
           cfg.visible = false;
@@ -5651,9 +5946,10 @@ APP_JS = r"""(() => {
         } else if (act === 'reset-spk') {
           const idx = speakerOrder.indexOf(spk);
           speakerConfigs[spk] = makeDefaultSpeakerCfg(spk, idx, speakerOrder.length);
+          syncDisplayFrom(spk, {syncPlacement: true});
           refreshAllTimelines(true);
         }
-        if (scBtn.dataset.stay === 'all') renderAllSpeakersPopover(ax, ay);
+        if (scBtn.dataset.stay === 'all' || syncSpeakers) renderAllSpeakersPopover(ax, ay);
         else renderSpeakerConfigPopover(spk, ax, ay);
       }
     });
@@ -5661,8 +5957,14 @@ APP_JS = r"""(() => {
     pop.addEventListener('toggle', ev => {
       const det = ev.target;
       if (det && det.dataset && det.dataset.moreKey) {
-        if (det.open) openMoreSections.add(det.dataset.moreKey);
-        else openMoreSections.delete(det.dataset.moreKey);
+        const mk = det.dataset.moreKey;
+        if (det.open) {
+          openMoreSections.add(mk);
+          openMoreSections.delete(mk + ':closed');
+        } else {
+          openMoreSections.delete(mk);
+          openMoreSections.add(mk + ':closed');
+        }
       }
     }, true);
 
@@ -5675,13 +5977,15 @@ APP_JS = r"""(() => {
         const spk = t.dataset.spk;
         if (t.checked) addRowToSpeaker(spk, t.dataset.scRow);
         else removeRowFromSpeaker(spk, t.dataset.scRow);
-        renderSpeakerConfigPopover(spk, ax, ay);
+        if (t.dataset.stay === 'all' || syncSpeakers) renderAllSpeakersPopover(ax, ay);
+        else renderSpeakerConfigPopover(spk, ax, ay);
         return;
       }
       if (t.dataset.scBg) {
         const spk = t.dataset.spk;
         toggleBgOnRow(spk, Number(t.dataset.ri), t.dataset.scBg);
-        renderSpeakerConfigPopover(spk, ax, ay);
+        if (t.dataset.stay === 'all' || syncSpeakers) renderAllSpeakersPopover(ax, ay);
+        else renderSpeakerConfigPopover(spk, ax, ay);
         return;
       }
       if (t.dataset.allRow) {
@@ -5690,9 +5994,11 @@ APP_JS = r"""(() => {
         return;
       }
       if (t.dataset.scFlag) {
-        const cfg = speakerConfigs[t.dataset.spk];
+        const spk = t.dataset.spk;
+        const cfg = speakerConfigs[spk];
         if (cfg) {
           cfg[t.dataset.scFlag] = Boolean(t.checked);
+          syncDisplayFrom(spk);
           refreshAllTimelines(true);
         }
         return;
@@ -5765,7 +6071,8 @@ APP_JS = r"""(() => {
         return;
       }
       if (t.dataset.scRng) {
-        const cfg = speakerConfigs[t.dataset.spk];
+        const spk = t.dataset.spk;
+        const cfg = speakerConfigs[spk];
         if (!cfg) return;
         const k = t.dataset.scRng;
         const raw = Number(t.value);
@@ -5786,6 +6093,7 @@ APP_JS = r"""(() => {
           cfg.dockWidth = clampNum(raw, 35, 100, 100);
           if (metaEl) metaEl.textContent = Math.round(cfg.dockWidth) + '%';
         }
+        syncDisplayFrom(spk, {syncFloatWidth: k === 'w'});
         saveSpeakerConfigs();
         renderLanesWindow(true);
         renderAllFloatCards(true);
@@ -5813,8 +6121,11 @@ APP_JS = r"""(() => {
           const r = actBtn.getBoundingClientRect();
           renderSpeakerConfigPopover(spk, r.left, Math.max(12, r.top - 260));
         } else if (act === 'dock') {
-          cfg.placement = 'dock';
-          refreshAllTimelines(true);
+          if (syncSpeakers) setAllSpeakersPlacement('dock');
+          else {
+            cfg.placement = 'dock';
+            refreshAllTimelines(true);
+          }
         } else if (act === 'hide') {
           cfg.visible = false;
           refreshAllTimelines(true);
@@ -6180,6 +6491,7 @@ APP_JS = r"""(() => {
     paintTranscript();
     applyToneState();
     syncFloatButton();
+    syncLockButton();
     syncScrollButton();
     applyMinimapState();
     applyBadgesState();
@@ -6459,6 +6771,17 @@ APP_JS = r"""(() => {
         const x = ctxMenuState.x;
         const y = ctxMenuState.y;
         if (act === 'close-menu') { closeStreamMenu(); return; }
+        if (act === 'toggle-sync') {
+          setSyncSpeakers(!syncSpeakers, spk || ctxMenuState.hitSpk);
+          renderStreamMenu(x, y);
+          return;
+        }
+        if (act === 'hide-spk' && spk && speakerConfigs[spk]) {
+          speakerConfigs[spk].visible = false;
+          refreshAllTimelines(true);
+          closeStreamMenu();
+          return;
+        }
         if (act === 'open-spk-cfg' && spk) { renderSpeakerConfigPopover(spk, x, y); return; }
         if (act === 'open-all') { renderAllSpeakersPopover(x, y); return; }
         if (act === 'open-scroll') { renderScrollPopover(x, y); return; }
@@ -6475,9 +6798,13 @@ APP_JS = r"""(() => {
           return;
         }
         if (act === 'toggle-spk-float' && spk && speakerConfigs[spk]) {
-          speakerConfigs[spk].placement = speakerConfigs[spk].placement === 'float' ? 'dock' : 'float';
-          speakerConfigs[spk].visible = true;
-          refreshAllTimelines(true);
+          const nextP = speakerConfigs[spk].placement === 'float' ? 'dock' : 'float';
+          if (syncSpeakers) setAllSpeakersPlacement(nextP);
+          else {
+            speakerConfigs[spk].placement = nextP;
+            speakerConfigs[spk].visible = true;
+            refreshAllTimelines(true);
+          }
           renderStreamMenu(x, y);
         }
       });
@@ -6617,9 +6944,32 @@ APP_JS = r"""(() => {
           return;
         }
         const r = rowsMenuBtn.getBoundingClientRect();
+        if (syncSpeakers && speakerOrder.length > 1) {
+          renderAllSpeakersPopover(r.left, Math.max(12, r.top - 440));
+          return;
+        }
         const firstSpk = speakerOrder.find(s => speakerConfigs[s]?.visible) || speakerOrder[0];
         if (firstSpk) renderSpeakerConfigPopover(firstSpk, r.left, Math.max(12, r.top - 420));
         else renderAllSpeakersPopover(r.left, Math.max(12, r.top - 360));
+      };
+    }
+    const syncLockBtn = document.getElementById('toggle-sync-speakers');
+    if (syncLockBtn) {
+      syncLockBtn.onclick = ev => {
+        ev.stopPropagation();
+        setSyncSpeakers(!syncSpeakers, primaryTemplateSpeaker(lastEditedSpeaker));
+        if (openPopoverKind.startsWith('speaker:') || openPopoverKind === 'all-speakers') {
+          const pop = document.getElementById('cfg-popover');
+          const ax = Number(pop?.dataset?.anchorX) || 120;
+          const ay = Number(pop?.dataset?.anchorY) || 120;
+          if (syncSpeakers) renderAllSpeakersPopover(ax, ay);
+          else {
+            const targetSpk = primaryTemplateSpeaker(lastEditedSpeaker);
+            if (targetSpk) renderSpeakerConfigPopover(targetSpk, ax, ay);
+          }
+        } else if (ctxMenuState) {
+          renderStreamMenu(ctxMenuState.x, ctxMenuState.y);
+        }
       };
     }
     const layoutBtn = document.getElementById('open-layout-menu');
@@ -7004,7 +7354,8 @@ def _index_html(
           </label>
           <button type="button" id="lanes-follow" aria-pressed="true" title="Keep timeline synced to playback">Follow</button>
           <button type="button" id="open-scroll-menu" aria-pressed="false" title="Control smooth continuous scroll vs predictable page jump, jump line &amp; countdown">Scroll: Page</button>
-          <button type="button" id="open-rows-menu" title="Per-speaker rows, free row order, combined BG layers &amp; all-speaker presets">Layers</button>
+          <button type="button" id="open-rows-menu" title="Rows, row order, combined BG layers &amp; speakers">Layers</button>
+          <button type="button" id="toggle-sync-speakers" aria-pressed="true" title="Lock ON: edits to rows, layers, order, and style apply to all speakers together. Click to unlock per-speaker mode.">🔒 Lock: All</button>
           <button type="button" id="open-layout-menu" title="Video aspect fit, placement below/over, separate speakers, timer &amp; handles">Layout</button>
           <button type="button" id="toggle-tone" aria-pressed="true"{tone_btn_hidden} title="Show or hide live pitch &amp; loudness tone curve (T)">Tone</button>
           <button type="button" id="open-labels-menu" aria-pressed="true"{tone_btn_hidden} title="Configure or hide meta-labels (loud, falsetto, pitch, pace)">Labels</button>
