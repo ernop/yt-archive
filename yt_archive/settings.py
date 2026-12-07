@@ -29,7 +29,7 @@ ENGLISH_PROVIDERS = frozenset({"ollama", "anthropic", "openai", "gemini"})
 ENGLISH_EFFORTS = frozenset({"", "low", "medium", "high"})
 
 SETTINGS_PATH = Path(__file__).resolve().parent.parent / "settings.json"
-_KNOWN_KEYS = frozenset({"live_clip_max_seconds", "english", "backfill"})
+_KNOWN_KEYS = frozenset({"data_dir", "state_dir", "live_clip_max_seconds", "english", "backfill"})
 _KNOWN_ENGLISH_KEYS = frozenset(DEFAULT_ENGLISH_SETTINGS)
 _KNOWN_BACKFILL_KEYS = frozenset(DEFAULT_BACKFILL_SETTINGS)
 
@@ -93,11 +93,21 @@ def _validate_english(raw, target: Path) -> dict:
     return cfg
 
 
+def _validate_path_str(raw, key: str, target: Path) -> str:
+    if raw is None:
+        return ""
+    if not isinstance(raw, str):
+        raise ValueError(f"{target}: {key} must be a string")
+    return raw.strip()
+
+
 def load_settings(path: Path | None = None) -> dict:
     """Read local settings. Missing file uses defaults; a malformed file fails at once."""
     target = Path(path) if path is not None else SETTINGS_PATH
     if not target.exists():
         return {
+            "data_dir": "",
+            "state_dir": "",
             "live_clip_max_seconds": float(DEFAULT_LIVE_CLIP_MAX_SECONDS),
             "english": dict(DEFAULT_ENGLISH_SETTINGS),
             "backfill": dict(DEFAULT_BACKFILL_SETTINGS),
@@ -115,6 +125,8 @@ def load_settings(path: Path | None = None) -> dict:
     if isinstance(cap, bool) or not isinstance(cap, (int, float)) or not math.isfinite(cap) or cap <= 0:
         raise ValueError(f"{target}: live_clip_max_seconds must be a positive number")
     return {
+        "data_dir": _validate_path_str(raw.get("data_dir"), "data_dir", target),
+        "state_dir": _validate_path_str(raw.get("state_dir"), "state_dir", target),
         "live_clip_max_seconds": float(cap),
         "english": _validate_english(raw.get("english"), target),
         "backfill": _validate_backfill(raw.get("backfill"), target),

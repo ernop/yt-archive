@@ -804,12 +804,17 @@ def make_handler(
 
 
 def serve(data_dir: Path | None = None, host: str = "127.0.0.1", port: int = 8765) -> None:
+    settings = load_settings()
     data_dir = (data_dir or default_data_dir()).resolve()
+    configured = settings["data_dir"]
+    if configured and data_dir == Path(configured).expanduser().resolve() and not data_dir.is_dir():
+        raise FileNotFoundError(
+            f"Configured data_dir does not exist (is external storage mounted?): {data_dir}"
+        )
     data_dir.mkdir(parents=True, exist_ok=True)
     from ..db import db_path, rebuild
     from ..download import keep_yt_dlp_current_hourly
 
-    settings = load_settings()
     n = rebuild(data_dir)
     queue = JobQueue(data_dir, live_clip_max_seconds=settings["live_clip_max_seconds"])
     work_queue = DerivedWorkQueue(data_dir)

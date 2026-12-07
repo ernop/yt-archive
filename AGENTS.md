@@ -171,7 +171,7 @@ db/                    SQLite catalog, used as one module (db.list_videos): core
                        connections), videos.py, transcripts.py, adds.py, jobs.py, work.py,
                        listings.py, backfill.py
 paths.py               layout, ids, file names
-settings.py            gitignored settings.json loader (settings.example.json; live_clip_max_seconds, backfill, english)
+settings.py            gitignored settings.json loader (settings.example.json; data_dir, state_dir, live_clip_max_seconds, backfill, english)
 budget.py              hourly request budgets; locks.py per-video locks
 ```
 
@@ -187,7 +187,12 @@ its answer, gating the weekly check and the 6-hour check on YouTube player
 challenge failures
 ([docs/download.md](docs/download.md#keeping-yt-dlp-current-settled-2026-11-10)).
 
-`YT_ARCHIVE_DATA` overrides the data root. Default is `./data`.
+`settings.json` (`data_dir`, `state_dir`) or `YT_ARCHIVE_DATA` overrides the
+archive paths; defaults are `./data` for both. When `state_dir` is set,
+`ytarchive.sqlite`, `bookmarklet.key`, and `yt-dlp-update.txt` stay in
+`state_dir` (e.g. local disk for WAL-mode SQLite) while video folders live in
+`data_dir`. If a configured `data_dir` does not exist on startup, `serve` fails
+visibly rather than creating an empty directory.
 
 ## Finishing a change: commit, push, restart (settled 2026-11-09)
 

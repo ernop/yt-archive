@@ -204,7 +204,9 @@ CREATE INDEX IF NOT EXISTS backfill_items_by_order
 
 
 def db_path(data_dir: Path) -> Path:
-    return Path(data_dir) / DB_NAME
+    from ..paths import state_dir_for
+
+    return state_dir_for(data_dir) / DB_NAME
 
 
 _ready: set[Path] = set()

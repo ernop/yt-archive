@@ -53,11 +53,31 @@ def skips_default_shots(duration=None) -> bool:
     return SHOTS_ON_DEMAND
 
 
-def default_data_dir() -> Path:
+def default_data_dir(settings_path: Path | None = None) -> Path:
     env = os.environ.get("YT_ARCHIVE_DATA")
     if env:
         return Path(env).expanduser()
+    from .settings import load_settings
+
+    configured = load_settings(settings_path)["data_dir"]
+    if configured:
+        return Path(configured).expanduser()
     return Path(__file__).resolve().parent.parent / "data"
+
+
+def state_dir_for(data_dir: Path, settings_path: Path | None = None) -> Path:
+    """Local state directory (SQLite catalog, bookmarklet key, update stamp).
+
+    Uses settings.json `state_dir` when `data_dir` matches the configured archive
+    root so WAL-mode SQLite stays on local storage while media lives elsewhere.
+    Explicit alternate roots (e.g. tests or `--data`) keep state inside themselves.
+    """
+    from .settings import load_settings
+
+    configured = load_settings(settings_path)["state_dir"]
+    if configured and Path(data_dir).resolve() == default_data_dir(settings_path).resolve():
+        return Path(configured).expanduser()
+    return Path(data_dir)
 
 
 def parse_video_id(url_or_id: str) -> str:
@@ -392,9 +412,11 @@ def write_grab_png(folder: Path, t: float, title: str, raw: bytes) -> Path:
 
 def bookmarklet_key(data_dir: Path) -> str:
     """The secret the bookmarklet carries (docs/bookmarklet.md). Created once, mode 0600."""
-    path = Path(data_dir) / "bookmarklet.key"
+    state_dir = state_dir_for(data_dir)
+    state_dir.mkdir(parents=True, exist_ok=True)
+    path = state_dir / "bookmarklet.key"
     if not path.is_file():
-        fd, tmp = tempfile.mkstemp(prefix=".bookmarklet-", suffix=".part", dir=data_dir)
+        fd, tmp = tempfile.mkstemp(prefix=".bookmarklet-", suffix=".part", dir=state_dir)
         try:
             with os.fdopen(fd, "w", encoding="ascii") as fh:
                 fh.write(secrets.token_urlsafe(24) + "\n")

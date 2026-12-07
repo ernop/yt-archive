@@ -141,7 +141,9 @@ def _run_yt_dlp_update(
     Returns (asked, updated). Writes the stamp before asking so restarts and failures
     never ask again inside the cooldown window.
     """
-    stamp = data_dir / YT_DLP_UPDATE_FILE
+    from .paths import state_dir_for
+
+    stamp = state_dir_for(data_dir) / YT_DLP_UPDATE_FILE
     try:
         if time.time() - stamp.stat().st_mtime < min_age_seconds:
             if explain_skip:

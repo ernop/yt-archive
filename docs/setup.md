@@ -72,6 +72,15 @@ library's `copy-into.sh yt_archive/static/media-player` from this repo, which
 also rewrites `media-player.sha256`, then the tests: `tests/test_player.py`
 fails on a copy that differs from those checksums and checks the page wiring.
 
+## Storage paths
+
+By default media and local state live together under `./data`. To keep media
+files on external or network storage while keeping the WAL-mode SQLite catalog
+(`ytarchive.sqlite`), `bookmarklet.key`, and `yt-dlp-update.txt` on local disk,
+set `data_dir` and `state_dir` in gitignored `settings.json` (see
+`settings.example.json`). If `data_dir` is configured and missing at startup,
+`./yt serve` exits with an error instead of creating an empty directory.
+
 ## Live service
 
 `./yt serve` binds `127.0.0.1:8765`. On this fleet the user unit

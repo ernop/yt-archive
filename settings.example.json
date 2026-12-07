@@ -1,4 +1,6 @@
 {
+  "data_dir": "",
+  "state_dir": "",
   "live_clip_max_seconds": 3600,
   "backfill": {
     "enabled": true,
