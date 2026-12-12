@@ -151,7 +151,8 @@ class TweetDownloadTests(unittest.TestCase):
         )
         self.assertNotIn("--cookies-from-browser", guest)
         self.assertEqual(guest[-1], signed_in[-1])
-        self.assertEqual(error, "[twitter] stopped by the test")
+        self.assertIn("DRM-protected", error)
+        self.assertIn("[twitter] stopped by the test", error)
 
     def test_drm_warning_alone_does_not_trigger_a_retry(self):
         warning = (

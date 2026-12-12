@@ -17,11 +17,15 @@ Tweets on X take the same recipe except where
   the android_vr client get HTTP 403 after ~10 MB (URL invalidated
   server-side; `--http-chunk-size` does not help). web/ios/tv refuse
   without a PO token. Authenticated requests have no cutoff. One exception:
-  if yt-dlp's final error says the cookie-backed YouTube player offered only
-  DRM streams, retry once without cookies. YouTube can offer an ordinary
-  downloadable video and audio pair to its anonymous client for the same
-  title. A warning that only *some* formats are DRM-protected does not trigger
-  the retry. Both attempts count against the download budget.
+  if yt-dlp reports that the cookie-backed YouTube player offered only DRM
+  streams (either `ERROR: ... This video is DRM protected`, or
+  `WARNING: This video is drm protected and only images are available for
+  download` followed by `Requested format is not available`), retry once
+  without cookies. YouTube can offer an ordinary downloadable video and audio
+  pair to its anonymous client for the same title. A warning that only *some*
+  formats are DRM-protected does not trigger the retry. If the cookieless
+  retry also fails, the surfaced error keeps the DRM cause alongside the
+  cookieless error. Both attempts count against the download budget.
 - **JS runtime required** or yt-dlp reports "This video is not available".
   Deno is yt-dlp's default (sandboxed). Node also works.
 - `--restrict-filenames` — ASCII names without spaces or shell characters.
@@ -50,14 +54,29 @@ self-updates with `yt-dlp -U`). Distro packages lag.
   `vcodec`, `acodec` for the video page.
 - yt-dlp's unmerged single-format files (`<title>-<id>.f399.mp4`) are never
   taken for the finished video, so a job that stopped mid-merge downloads again.
-- **Transient network/DNS drops (2026-11-27):** when yt-dlp fails with a local
-  name-resolution or routing error (`Failed to resolve`, `Temporary failure in
-  name resolution`, `Name or service not known`, `Network is unreachable`, `No
-  route to host`), `start_download` waits up to 2 minutes
-  (`NETWORK_RECOVERY_WAIT_SECONDS`, polling DNS every 5 seconds) for the target
-  host (`www.youtube.com` or `x.com`) to resolve again before retrying once.
-  This holds the single download worker during a brief router or DNS blip so it
-  does not burn through every queued video in a few seconds each.
+- **Transient network, DNS, and CDN drops (2026-11-27, expanded 2026-12-11):**
+  - `--retry-sleep http:exp=1:16 --retry-sleep fragment:exp=1:16` backs off
+    yt-dlp's internal HTTP/fragment retries (1, 2, 4, 8, 16 s …) instead of
+    exhausting all 10 retries in milliseconds during a brief router or CDN blip.
+  - `_run_yt_dlp` reads raw bytes (no universal-newline splitting on `\r`) and
+    collapses embedded `\r` so yt-dlp's `ERROR: \r[download] Got error: ...`
+    stays on one line for error detection and logs.
+  - When yt-dlp still fails with a local name-resolution or routing error
+    (`Failed to resolve`, `Temporary failure in name resolution`, `Name or
+    service not known`, `Network is unreachable`, `No route to host`),
+    `start_download` waits up to 2 minutes (`NETWORK_RECOVERY_WAIT_SECONDS`,
+    polling DNS every 5 seconds) for the target host (`www.youtube.com` or
+    `x.com`) to resolve again before retrying once. This holds the single
+    download worker during a brief router or DNS blip so it does not burn
+    through every queued video in a few seconds each.
+  - When yt-dlp fails with a mid-download CDN/HTTP transport error (`Connection
+    refused`, `Connection reset by peer`, `RemoteDisconnected`, read/connect
+    timeouts, `IncompleteRead` / `N bytes read, M more expected`, TLS EOF,
+    `HTTP Error 5xx`, or `Unable to download video data`), `start_download`
+    pauses briefly (`TRANSPORT_RETRY_DELAY_SECONDS`, or waits for DNS if the
+    host is unreachable) and retries once so yt-dlp obtains a fresh signed
+    stream URL and resumes any existing `.part` file. Both attempts count
+    against the download budget.
 
 ## Hourly budget (settled 2026-10-20)
 

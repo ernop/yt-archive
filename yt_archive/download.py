@@ -52,7 +52,13 @@ _UPCOMING_RE = re.compile(r"This live event will begin|Premieres in|Live stream 
 # or an extractor ERROR asking the user to check `yt-dlp -U`.
 _CHALLENGE_FAILED_RE = re.compile(r"(?:n challenge|Signature) solving failed", re.IGNORECASE)
 _CONFIRM_LATEST_RE = re.compile(r"Confirm you are on the latest version using\s+yt-dlp -U", re.IGNORECASE)
-# Transient local DNS or network transport failures (e.g. brief router/DNS drop).
+# yt-dlp warning when every playable stream is DRM-protected and only storyboards remain
+# (followed by `ERROR: ... Requested format is not available`).
+_DRM_ONLY_IMAGES_RE = re.compile(
+    r"this video is drm protected and only images are available",
+    re.IGNORECASE,
+)
+# Transient local DNS or network routing failures (e.g. brief router/DNS drop).
 _NETWORK_FAILURE_RE = re.compile(
     r"Failed to resolve |"
     r"Temporary failure in name resolution|"
@@ -62,20 +68,39 @@ _NETWORK_FAILURE_RE = re.compile(
     r"No route to host",
     re.IGNORECASE,
 )
+# Transient mid-download CDN/HTTP transport failures where yt-dlp's internal retries
+# against the same signed stream URL gave up (e.g. a single googlevideo edge refusing
+# connections, dropping an HTTP chunk mid-transfer, or returning 5xx).
+_TRANSPORT_FAILURE_RE = re.compile(
+    r"Connection refused|"
+    r"Connection reset by peer|"
+    r"Remote end closed connection|RemoteDisconnected|"
+    r"Read timed out|Connection timed out|The read operation timed out|"
+    r"\b\d+\s+bytes read,\s+\d+\s+more expected|"
+    r"ContentTooShortError|Did not get any data blocks|"
+    r"EOF occurred in violation of protocol|UNEXPECTED_EOF_WHILE_READING|"
+    r"HTTP Error 5\d\d|"
+    r"Unable to download video data",
+    re.IGNORECASE,
+)
 # Errors that mean temporary transport, auth/cookie, bot-check, or extractor breakage —
 # NEVER classify these as permanently gone videos.
 _NOT_PERMANENT_GONE_RE = re.compile(
     r"sign in to confirm you['’]re not a bot|"
     r"sign in to confirm your age|"
     r"cookies|"
+    r"drm[- ]protected|"
     r"http error (?:403|429|5\d\d)|"
-    r"unable to download api page|"
+    r"unable to download api page|unable to download video data|"
     r"timed out|"
     r"n challenge|signature solving failed|"
     r"requested format is not available|no video formats found|"
     r"stream has not started|this live event will begin|premieres in|live stream offline|"
     r"failed to resolve|temporary failure in name resolution|name or service not known|"
-    r"network is unreachable|no route to host",
+    r"network is unreachable|no route to host|"
+    r"connection refused|connection reset by peer|remote end closed connection|remotedisconnected|"
+    r"\b\d+\s+bytes read,\s+\d+\s+more expected|did not get any data blocks|"
+    r"eof occurred in violation of protocol|unexpected_eof_while_reading",
     re.IGNORECASE,
 )
 _PERMANENT_GONE_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
@@ -104,6 +129,7 @@ def permanent_unavailable_reason(error_text: str) -> str:
 
 NETWORK_RECOVERY_WAIT_SECONDS = 120.0
 NETWORK_RECOVERY_POLL_SECONDS = 5.0
+TRANSPORT_RETRY_DELAY_SECONDS = 5.0
 
 
 class UpcomingStreamError(RuntimeError):
@@ -339,7 +365,7 @@ class LiveClipSession:
         assert self.proc.stdout is not None
         try:
             for raw in self.proc.stdout:
-                line = raw.rstrip()
+                line = _clean_yt_dlp_line(raw)
                 if not line:
                     continue
                 if parse_live_status(line) is not None:
@@ -442,6 +468,14 @@ def start_download(
             if isinstance(code_or_session, LiveClipSession):
                 return code_or_session
             code = code_or_session
+    elif code != 0 and _is_transport_failure(lines):
+        if _wait_for_transport_retry(site, log=log, progress=progress):
+            log("transient download error; retrying once with a fresh stream URL")
+            outcome, value, lines = _attempt(video_id, dest, data_dir, site, signed_in, False, log, progress)
+            code_or_session = finish_or_session(outcome, value, lines)
+            if isinstance(code_or_session, LiveClipSession):
+                return code_or_session
+            code = code_or_session
     if code != 0 and site == "X" and not signed_in and _HIDDEN_FROM_GUESTS_RE.search("\n".join(lines)):
         db.mark_x_hidden(data_dir, [video_id])
         log("X hides this tweet from readers without an account; asking again with your X login from Firefox")
@@ -458,7 +492,9 @@ def start_download(
             if isinstance(code_or_session, LiveClipSession):
                 return code_or_session
             code = code_or_session
+    drm_retried = False
     if code != 0 and site == "YouTube" and _is_drm_failure(lines):
+        drm_retried = True
         log("Firefox-cookie playback offered only DRM streams; trying again without cookies")
         outcome, value, lines = _attempt(
             video_id, dest, data_dir, site, False, False, log, progress, youtube_cookies=False
@@ -469,7 +505,7 @@ def start_download(
         code = code_or_session
     if code != 0:
         _cleanup_empty(dest)
-        message = _yt_dlp_failure(lines, site)
+        message = _yt_dlp_failure(lines, site, drm_retried=drm_retried)
         if message.startswith("stream has not started"):
             raise UpcomingStreamError(message)
         raise RuntimeError(message)
@@ -594,6 +630,8 @@ def _yt_dlp_cmd(
         "--write-thumbnail",
         "--embed-metadata",
         "--no-playlist",
+        "--retry-sleep", "http:exp=1:16",
+        "--retry-sleep", "fragment:exp=1:16",
         "-o", str(dest / "%(title)s-%(id)s.%(ext)s"),
         "--print", f"before_dl:{LIVE_MARK} %(live_status)s %(is_live)s",
         "--print", "after_move:downloaded %(resolution)s %(format_id)s %(ext)s",
@@ -603,17 +641,24 @@ def _yt_dlp_cmd(
     ]
 
 
+def _clean_yt_dlp_line(raw: str | bytes) -> str:
+    """Collapse embedded carriage returns yt-dlp prints (e.g. `ERROR: \\r[download] Got error: ...`)."""
+    if isinstance(raw, bytes):
+        raw = raw.decode("utf-8", errors="replace")
+    parts = [part.strip() for part in raw.rstrip("\r\n").split("\r") if part.strip()]
+    return " ".join(parts)
+
+
 def _run_yt_dlp(cmd: list[str], log, progress) -> tuple[str, object, list[str]]:
     """Run yt-dlp: progress lines go to progress(), live streams hand back the running proc."""
-    proc = subprocess.Popen(
-        cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True
-    )
+    # Read raw bytes so Python universal newlines never split yt-dlp's `ERROR: \r[download] ...`.
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     lines: list[str] = []
     assert proc.stdout is not None
     handed_off = False
     try:
         for raw in proc.stdout:
-            line = raw.rstrip()
+            line = _clean_yt_dlp_line(raw)
             if not line:
                 continue
             live_status = parse_live_status(line)
@@ -736,15 +781,26 @@ def _cleanup_empty(dest: Path) -> None:
 
 def _is_drm_failure(lines: list[str]) -> bool:
     return any(
-        line.startswith("ERROR:") and "this video is drm protected" in line.lower()
+        (line.startswith("ERROR:") and "this video is drm protected" in line.lower())
+        or (line.startswith("WARNING:") and bool(_DRM_ONLY_IMAGES_RE.search(line)))
         for line in lines
     )
 
 
+def _is_fatal_download_line(line: str) -> bool:
+    return line.startswith(("ERROR:", "[download] Got error:"))
+
+
 def _is_network_failure(lines: list[str]) -> bool:
     return any(
-        (line.startswith("WARNING:") or line.startswith("ERROR:"))
-        and _NETWORK_FAILURE_RE.search(line)
+        _is_fatal_download_line(line) and _NETWORK_FAILURE_RE.search(line)
+        for line in lines
+    )
+
+
+def _is_transport_failure(lines: list[str]) -> bool:
+    return any(
+        _is_fatal_download_line(line) and _TRANSPORT_FAILURE_RE.search(line)
         for line in lines
     )
 
@@ -793,6 +849,26 @@ def _wait_for_network(
     return False
 
 
+def _wait_for_transport_retry(
+    site: str,
+    *,
+    log=print,
+    progress=None,
+    delay: float = TRANSPORT_RETRY_DELAY_SECONDS,
+) -> bool:
+    """Pause briefly after a mid-download CDN/transport drop, or wait for DNS if offline."""
+    host = _site_host(site)
+    if not _can_resolve_host(host):
+        return _wait_for_network(site, log=log, progress=progress)
+    label = format_cap(delay)
+    log(f"transient download error from {site}; waiting {label} before retrying with a fresh URL")
+    if progress:
+        progress(None, f"retrying {site} download in {label}")
+    if delay > 0:
+        time.sleep(delay)
+    return True
+
+
 def _has_challenge_failure(lines: list[str]) -> bool:
     return any(
         (line.startswith("WARNING:") or line.startswith("ERROR:"))
@@ -813,13 +889,20 @@ def _is_stale_yt_dlp_failure(lines: list[str]) -> bool:
 
 
 def _last_error(lines: list[str]) -> str:
-    for line in reversed(lines):
+    for idx in range(len(lines) - 1, -1, -1):
+        line = lines[idx]
         if line.startswith("ERROR:"):
-            return line.removeprefix("ERROR:").strip()
+            detail = line.removeprefix("ERROR:").strip()
+            if detail:
+                return detail
+            if idx + 1 < len(lines) and lines[idx + 1].strip():
+                return lines[idx + 1].strip()
     return ""
 
 
-def _yt_dlp_failure(lines: list[str], site: str = "YouTube") -> str:
+def _yt_dlp_failure(
+    lines: list[str], site: str = "YouTube", *, drm_retried: bool = False
+) -> str:
     blob = "\n".join(lines)
     if site == "YouTube" and _UPCOMING_RE.search(blob):
         for line in reversed(lines):
@@ -842,6 +925,13 @@ def _yt_dlp_failure(lines: list[str], site: str = "YouTube") -> str:
     if elsewhere:
         return f"This tweet has no video of its own; it links to {elsewhere.group(1)}"
     detail = _last_error(lines)
+    if site == "YouTube" and _is_drm_failure(lines):
+        if detail and "drm protected" in detail.lower():
+            return detail
+        return "YouTube offered only DRM-protected streams (only storyboard images available)"
+    if site == "YouTube" and drm_retried:
+        base = "YouTube offered only DRM-protected streams with Firefox cookies; retry without cookies failed"
+        return f"{base}: {detail}" if detail else base
     if site == "YouTube" and _has_challenge_failure(lines) and not _is_drm_failure(lines):
         base = "YouTube JS challenge solving failed (yt-dlp may need a newer release for YouTube's player)"
         return f"{base}: {detail}" if detail else base

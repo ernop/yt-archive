@@ -278,7 +278,8 @@ class ReactiveUpdateDownloadTests(unittest.TestCase):
         self.assertIn("--cookies-from-browser", cmds[0])
         self.assertIn("--cookies-from-browser", cmds[1])
         self.assertNotIn("--cookies-from-browser", cmds[2])
-        self.assertEqual(str(failed.exception), "[youtube] chal0000001: stopped by test")
+        self.assertIn("DRM-protected", str(failed.exception))
+        self.assertIn("[youtube] chal0000001: stopped by test", str(failed.exception))
 
     def test_failure_message_surfaces_challenge_without_masking_drm(self):
         msg = download._yt_dlp_failure(N_CHALLENGE_FAIL, "YouTube")
@@ -354,6 +355,210 @@ class ReactiveUpdateDownloadTests(unittest.TestCase):
         self.assertEqual(popen.call_count, 1)
         self.assertEqual([call.args[1] for call in wait.call_args_list], ["download"])
         self.assertIn("Failed to resolve 'www.youtube.com'", str(failed.exception))
+
+    def test_yt_dlp_cmd_sets_exponential_retry_sleep(self):
+        cmd = download._yt_dlp_cmd("retry000001", self.data / "retry000001", "YouTube")
+        retry_args = [
+            cmd[idx + 1]
+            for idx, arg in enumerate(cmd)
+            if arg == "--retry-sleep" and idx + 1 < len(cmd)
+        ]
+        self.assertEqual(retry_args, ["http:exp=1:16", "fragment:exp=1:16"])
+
+    def test_run_yt_dlp_keeps_cr_download_error_on_one_line(self):
+        script = (
+            "import sys; "
+            "sys.stderr.write('ERROR: \\r[download] Got error: boom\\n'); "
+            "sys.exit(1)"
+        )
+        logged: list[str] = []
+        outcome, code, lines = download._run_yt_dlp(
+            ["python3", "-c", script], logged.append, None
+        )
+        self.assertEqual(outcome, "done")
+        self.assertEqual(code, 1)
+        self.assertEqual(lines, ["ERROR: [download] Got error: boom"])
+        self.assertEqual(logged, ["ERROR: [download] Got error: boom"])
+        self.assertEqual(download._last_error(lines), "[download] Got error: boom")
+
+    def test_mid_download_dns_error_with_cr_waits_for_network_and_retries(self):
+        cr_dns_fail = [
+            "ERROR: \r[download] Got error: HTTPSConnection(host='rr4---sn-test.googlevideo.com', port=443): "
+            "Failed to resolve 'rr4---sn-test.googlevideo.com' ([Errno -2] Name or service not known). "
+            "Giving up after 10 retries",
+        ]
+        vid = "net00000003"
+        dest = self.data / vid
+
+        def create_video():
+            (dest / f"Sample-{vid}.webm").write_bytes(b"video")
+
+        procs = [
+            self._proc(cr_dns_fail, code=1),
+            self._proc(["downloaded 1920x1080 401+251 webm"], code=0, on_wait=create_video),
+        ]
+        with (
+            patch("yt_archive.download.budget.wait_and_take") as wait,
+            patch("yt_archive.download.subprocess.Popen", side_effect=procs) as popen,
+            patch("yt_archive.download._can_resolve_host", side_effect=[False, True]) as resolve,
+            patch("yt_archive.download.time.sleep"),
+            patch("yt_archive.download._log_resolution"),
+            patch("yt_archive.download._probe_duration", return_value=12.0),
+        ):
+            video = download.download(vid, self.data, log=lambda *_: None)
+        self.assertEqual(video.name, f"Sample-{vid}.webm")
+        self.assertEqual(popen.call_count, 2)
+        self.assertEqual(resolve.call_count, 2)
+        self.assertEqual([call.args[1] for call in wait.call_args_list], ["download", "download"])
+
+    def test_mid_download_cdn_transport_errors_retry_once_and_preserve_part(self):
+        cases = (
+            (
+                "connection-refused",
+                "ERROR: \r[download] Got error: HTTPSConnection(host='rr3---sn-test.googlevideo.com', port=443): "
+                "Failed to establish a new connection: [Errno 111] Connection refused. Giving up after 10 retries",
+            ),
+            (
+                "incomplete-read",
+                "ERROR: \r[download] Got error: 0 bytes read, 10283297 more expected. Giving up after 10 retries",
+            ),
+            (
+                "presplit-lines",
+                "ERROR:\n[download] Got error: 0 bytes read, 10283297 more expected. Giving up after 10 retries",
+            ),
+        )
+        for case, raw_err in cases:
+            with self.subTest(case=case):
+                vid = "cdn00000001"
+                dest = self.data / vid
+                if dest.exists():
+                    for p in dest.iterdir():
+                        p.unlink()
+                dest.mkdir(parents=True, exist_ok=True)
+                part = dest / f"Sample-{vid}.f401.mp4.part"
+                part.write_bytes(b"partial-data")
+
+                def create_video():
+                    self.assertTrue(part.is_file())
+                    (dest / f"Sample-{vid}.webm").write_bytes(b"video")
+
+                first_lines = raw_err.split("\n")
+                procs = [
+                    self._proc(first_lines, code=1),
+                    self._proc(["downloaded 3840x2160 401+251 webm"], code=0, on_wait=create_video),
+                ]
+                progress_events = []
+                with (
+                    patch("yt_archive.download.budget.wait_and_take") as wait,
+                    patch("yt_archive.download.subprocess.Popen", side_effect=procs) as popen,
+                    patch("yt_archive.download._can_resolve_host", return_value=True),
+                    patch("yt_archive.download.time.sleep") as sleep,
+                    patch("yt_archive.download._log_resolution"),
+                    patch("yt_archive.download._probe_duration", return_value=12.0),
+                ):
+                    video = download.download(
+                        vid,
+                        self.data,
+                        log=lambda *_: None,
+                        progress=lambda f, m: progress_events.append((f, m)),
+                    )
+                self.assertEqual(video.name, f"Sample-{vid}.webm")
+                self.assertEqual(popen.call_count, 2)
+                self.assertEqual([call.args[1] for call in wait.call_args_list], ["download", "download"])
+                sleep.assert_called_once_with(download.TRANSPORT_RETRY_DELAY_SECONDS)
+                self.assertIn((None, "retrying YouTube download in 5s"), progress_events)
+
+    def test_transport_error_surfaces_clean_message_when_retry_also_fails(self):
+        err_line = (
+            "ERROR: \r[download] Got error: HTTPSConnection(host='rr3---sn-test.googlevideo.com', port=443): "
+            "Failed to establish a new connection: [Errno 111] Connection refused. Giving up after 10 retries"
+        )
+        procs = [self._proc([err_line], code=1), self._proc([err_line], code=1)]
+        with (
+            patch("yt_archive.download.budget.wait_and_take") as wait,
+            patch("yt_archive.download.subprocess.Popen", side_effect=procs) as popen,
+            patch("yt_archive.download._can_resolve_host", return_value=True),
+            patch("yt_archive.download.time.sleep"),
+            self.assertRaises(RuntimeError) as failed,
+        ):
+            download.download("cdn00000002", self.data, log=lambda *_: None)
+        self.assertEqual(popen.call_count, 2)
+        self.assertEqual([call.args[1] for call in wait.call_args_list], ["download", "download"])
+        msg = str(failed.exception)
+        self.assertTrue(msg.startswith("[download] Got error:"))
+        self.assertIn("Connection refused", msg)
+        self.assertEqual(download.permanent_unavailable_reason(msg), "")
+
+    def test_transport_error_while_offline_waits_for_dns_before_retrying(self):
+        err_line = "ERROR: \r[download] Got error: Connection reset by peer. Giving up after 10 retries"
+        with (
+            patch("yt_archive.download.budget.wait_and_take") as wait,
+            patch("yt_archive.download.subprocess.Popen", side_effect=[self._proc([err_line], code=1)]) as popen,
+            patch("yt_archive.download._can_resolve_host", return_value=False),
+            patch("yt_archive.download._wait_for_network", return_value=False) as wait_net,
+            self.assertRaises(RuntimeError),
+        ):
+            download.download("cdn00000003", self.data, log=lambda *_: None)
+        wait_net.assert_called_once()
+        self.assertEqual(popen.call_count, 1)
+        self.assertEqual([call.args[1] for call in wait.call_args_list], ["download"])
+
+    def test_recovered_warning_before_private_error_does_not_trigger_transport_retry(self):
+        lines = [
+            "WARNING: [youtube] HTTPSConnectionPool(host='www.youtube.com', port=443): "
+            "Read timed out. (read timeout=20.0). Retrying (1/3)...",
+            "ERROR: [youtube] priv0000001: Video unavailable. This video is private",
+        ]
+        with (
+            patch("yt_archive.download.budget.wait_and_take") as wait,
+            patch("yt_archive.download.subprocess.Popen", side_effect=[self._proc(lines, code=1)]) as popen,
+            self.assertRaises(RuntimeError) as failed,
+        ):
+            download.download("priv0000001", self.data, log=lambda *_: None)
+        self.assertEqual(popen.call_count, 1)
+        self.assertEqual([call.args[1] for call in wait.call_args_list], ["download"])
+        self.assertIn("This video is private", str(failed.exception))
+
+    def test_storyboard_only_drm_warning_triggers_cookieless_retry_and_preserves_drm_cause(self):
+        drm_storyboard_fail = [
+            "WARNING: [youtube] drm00000001: Some tv_downgraded client https formats have been skipped as they are DRM protected.",
+            "WARNING: This video is drm protected and only images are available for download. use --list-formats to see them",
+            "ERROR: [youtube] drm00000001: Requested format is not available. Use --list-formats for a list of available formats",
+        ]
+        age_gate = [
+            "ERROR: [youtube] drm00000001: Sign in to confirm your age. This video may be inappropriate for some users.",
+        ]
+        procs = [self._proc(drm_storyboard_fail, code=1), self._proc(age_gate, code=1)]
+        with (
+            patch("yt_archive.download.budget.wait_and_take") as wait,
+            patch("yt_archive.download.subprocess.Popen", side_effect=procs) as popen,
+            patch("yt_archive.download.subprocess.run") as run,
+            self.assertRaises(RuntimeError) as failed,
+        ):
+            download.download("drm00000001", self.data, log=lambda *_: None)
+        run.assert_not_called()
+        self.assertEqual(popen.call_count, 2)
+        self.assertEqual([call.args[1] for call in wait.call_args_list], ["download", "download"])
+        cmds = [call.args[0] for call in popen.call_args_list]
+        self.assertIn("--cookies-from-browser", cmds[0])
+        self.assertNotIn("--cookies-from-browser", cmds[1])
+        msg = str(failed.exception)
+        self.assertIn("DRM-protected", msg)
+        self.assertIn("Sign in to confirm your age", msg)
+        self.assertEqual(download.permanent_unavailable_reason(msg), "")
+
+        # When cookieless retry itself only sees DRM storyboards, explain DRM rather than format error.
+        procs2 = [self._proc(drm_storyboard_fail, code=1), self._proc(drm_storyboard_fail, code=1)]
+        with (
+            patch("yt_archive.download.budget.wait_and_take"),
+            patch("yt_archive.download.subprocess.Popen", side_effect=procs2),
+            self.assertRaises(RuntimeError) as failed2,
+        ):
+            download.download("drm00000001", self.data, log=lambda *_: None)
+        self.assertEqual(
+            str(failed2.exception),
+            "YouTube offered only DRM-protected streams (only storyboard images available)",
+        )
 
 
 if __name__ == "__main__":
