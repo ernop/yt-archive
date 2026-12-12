@@ -10,8 +10,13 @@ Tweets on X take the same recipe except where
 ## Flags (locked)
 
 - **Highest resolution, any codec:**
-  `-f bv*+ba/b -S res,fps,hdr,vcodec:av01:vp9.2:vp9:h264`
-  (best video + best audio, merge without re-encode). Do not prefer mp4 —
+  `-f bv+ba/b/bv -S res,fps,hdr,vcodec:av01:vp9.2:vp9:h264`
+  (best video-only + best audio-only, merged without re-encode, falling back
+  to combined `b` for live/progressive-only streams or `bv` for silent videos).
+  Preferring `bv+ba` over `bv*+ba` avoids YouTube's progressive format `18`
+  when resolution ties at 240p–360p (format `18` can be truncated server-side
+  or carry a non-default auto-dub audio track while DASH `bv+ba` delivers the
+  full video with the original default-language audio). Do not prefer mp4 —
   that can pick 1080p AVC over 4K VP9/AV1.
 - **Firefox cookies required** (as of 2026-08-14). Anonymous downloads via
   the android_vr client get HTTP 403 after ~10 MB (URL invalidated

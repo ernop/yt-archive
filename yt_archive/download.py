@@ -621,9 +621,12 @@ def _yt_dlp_cmd(
             if account or (site == "YouTube" and youtube_cookies)
             else []
         ),
-        # Highest resolution available, any codec. Do not prefer mp4 — that
-        # can pick 1080p AVC over 4K VP9/AV1. Merge without re-encode.
-        "-f", "bv*+ba/b",
+        # Highest resolution available, any codec. Prefer separate video+audio
+        # (`bv+ba`) over combined progressive streams (like YouTube itag 18, which
+        # can be truncated server-side or carry a non-default auto-dub language),
+        # falling back to combined (`b`, e.g. live HLS) or video-only (`bv`).
+        # Do not prefer mp4 — that can pick 1080p AVC over 4K VP9/AV1.
+        "-f", "bv+ba/b/bv",
         "-S", "res,fps,hdr,vcodec:av01:vp9.2:vp9:h264",
         "--restrict-filenames",
         "--write-info-json",

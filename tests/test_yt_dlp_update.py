@@ -358,6 +358,7 @@ class ReactiveUpdateDownloadTests(unittest.TestCase):
 
     def test_yt_dlp_cmd_sets_exponential_retry_sleep(self):
         cmd = download._yt_dlp_cmd("retry000001", self.data / "retry000001", "YouTube")
+        self.assertEqual(cmd[cmd.index("-f") + 1], "bv+ba/b/bv")
         retry_args = [
             cmd[idx + 1]
             for idx, arg in enumerate(cmd)
